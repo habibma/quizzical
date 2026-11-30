@@ -282,7 +282,6 @@
     max-width: 660px;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .question-state {

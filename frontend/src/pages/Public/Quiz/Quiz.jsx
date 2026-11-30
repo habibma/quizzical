@@ -18,6 +18,10 @@ function Quiz() {
   const isOneAtATime = quizPresentationMode === 'one_at_a_time';
 
   useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
     if (isOneAtATime) questionHeadingRef.current?.focus();
   }, [currentQuestionIndex, isOneAtATime]);
 
@@ -46,16 +50,27 @@ function Quiz() {
   const hasQuestions = !loading && !error && questions.length > 0;
 
   return (
-    <main className='quiz-page'>
+    <main className={`quiz-page ${isOneAtATime ? 'quiz-page--single' : 'quiz-page--all'}`}>
       <header className='quiz-page__header'>
         <div>
           <p className='quiz-page__eyebrow'>Quiz in progress</p>
           <h1>Test your knowledge</h1>
         </div>
         {hasQuestions && (
-          <p className='quiz-progress' aria-live='polite'>
-            {answeredCount} of {questions.length} answered
-          </p>
+          <div className='quiz-progress-summary'>
+            <div className='quiz-progress-summary__labels' aria-live='polite'>
+              <span>{isOneAtATime ? `Question ${currentQuestionIndex + 1} of ${questions.length}` : 'Your progress'}</span>
+              <strong>{answeredCount} of {questions.length} answered</strong>
+            </div>
+            <progress
+              className='quiz-progress-track'
+              max={questions.length}
+              value={isOneAtATime ? currentQuestionIndex + 1 : answeredCount}
+              aria-label={isOneAtATime
+                ? `Question ${currentQuestionIndex + 1} of ${questions.length}`
+                : `${answeredCount} of ${questions.length} questions answered`}
+            />
+          </div>
         )}
       </header>
 
@@ -89,18 +104,10 @@ function Quiz() {
           questionNumberOffset={isOneAtATime ? currentQuestionIndex : 0}
           headingRef={isOneAtATime ? questionHeadingRef : undefined}
         />
-        {isOneAtATime && (
-          <progress
-            className='quiz-step-progress'
-            max={questions.length}
-            value={currentQuestionIndex + 1}
-            aria-label={`Question ${currentQuestionIndex + 1} of ${questions.length}`}
-          />
-        )}
         {validationMessage && (
           <p className='quiz-validation' role='alert'>{validationMessage}</p>
         )}
-        <div className='action-buttons'>
+        <div className={`action-buttons quiz-controls ${isOneAtATime ? 'quiz-controls--single' : 'quiz-controls--all'}`}>
           {isOneAtATime && (
             <Button
               onClick={() => setCurrentQuestionIndex(index => Math.max(0, index - 1))}

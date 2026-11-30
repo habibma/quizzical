@@ -26,6 +26,7 @@ const CustomQuiz = () => {
     }));
 
     useEffect(() => {
+        window.scrollTo(0, 0);
         let isCurrent = true;
         getActiveCategories()
             .then((loadedCategories) => {
@@ -91,10 +92,13 @@ const CustomQuiz = () => {
     return (
         <div className="container">
             <section className="custom-quiz">
+                <header className="quiz-builder__header">
+                    <p className="quiz-builder__eyebrow">Custom quiz</p>
+                    <h1>Build your quiz</h1>
+                    <p>Pick a subject, choose your challenge, and you&apos;re ready to begin.</p>
+                </header>
 
                 <div className="quiz-builder">
-
-                    {/* STEP 1 */}
                     <div className="quiz-section">
                         <div className="section-title">
                             <span className="number">1</span>
@@ -104,11 +108,11 @@ const CustomQuiz = () => {
                             </div>
                         </div>
 
-                        <div className="subjects">
+                        <div className="subjects" role="radiogroup" aria-label="Choose a subject">
                             {categoriesLoading ? (
-                                <p className="info">Loading categories...</p>
+                                <p className="builder-state" role="status">Loading subjects...</p>
                             ) : categoriesError ? (
-                                <p className="error" role="alert">{categoriesError}</p>
+                                <p className="builder-state builder-state--error" role="alert">{categoriesError}</p>
                             ) : allEnabledCategories.length > 0 ? (
                                 allEnabledCategories.map(category => (
                                     <Input
@@ -124,15 +128,11 @@ const CustomQuiz = () => {
                                     />
                                 ))
                             ) : (
-                                <p className="info">
-                                    No categories available.
-                                </p>
+                                <p className="builder-state">No subjects are available right now.</p>
                             )}
                         </div>
                     </div>
 
-
-                    {/* STEP 2 */}
                     <div className="quiz-section">
                         <div className="section-title">
                             <span className="number">2</span>
@@ -143,7 +143,6 @@ const CustomQuiz = () => {
                         </div>
 
                         <div className="quiz-settings">
-
                             <Input
                                 type="number"
                                 label="Number of Questions"
@@ -180,30 +179,27 @@ const CustomQuiz = () => {
                                     { value: "boolean", label: "True / False" },
                                 ]}
                             />
-
                         </div>
                     </div>
 
-
-                    {/* ACTION */}
                     <div className="quiz-action">
                         {error && <p className="error" role="alert">{error}</p>}
-                        {!selectedCategory && !error && (
-                            <p className="error">
-                                Select a subject to start your quiz.
-                            </p>
-                        )}
-
-                        <Button
-                            disabled={!selectedCategory || loading}
-                            onClick={startQuiz}
-                            text={loading ? "Loading Quiz..." : "Start Quiz →"}
-                        />
-                        {selectedCategory && (
+                        <div className="quiz-action__summary" aria-live="polite">
+                            <span className="quiz-action__label">
+                                {selectedCategory ? "Your quiz" : "Ready when you are"}
+                            </span>
                             <p className="quiz-summary">
-                                {selectedCategory.displayName} · {quizSettings.numberOfQuestions} questions · {quizSettings.difficulty} · {quizSettings.questionType}
+                                {selectedCategory
+                                    ? `${selectedCategory.displayName} · ${quizSettings.numberOfQuestions} questions · ${quizSettings.difficulty} · ${quizSettings.questionType}`
+                                    : "Your selected subject and settings will appear here."}
                             </p>
-                        )}
+                        </div>
+                        <Button
+                            className="btn btn-primary quiz-action__start"
+                            disabled={!selectedCategory || loading || categoriesLoading}
+                            onClick={startQuiz}
+                            text={loading ? "Loading quiz..." : "Start quiz"}
+                        />
                     </div>
 
                 </div>
