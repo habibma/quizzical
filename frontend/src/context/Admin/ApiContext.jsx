@@ -1,106 +1,90 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import {
+    createApiSource,
+    deleteApiSource,
+    getApiSources,
+    updateApiSource,
+} from "../../services/backendService.js";
 
 const ApiContext = createContext();
 
-const normalizeEndpoint = (endpoint, index) => ({
-    id: endpoint.id ?? `${Date.now()}-${index}-${Math.random()}`,
-    name: endpoint.name ?? "",
-    method: endpoint.method ?? "GET",
-    path: endpoint.path ?? "",
-    description: endpoint.description ?? "",
-    type: endpoint.type ?? "",
-    mapping: endpoint.mapping ?? {},
-});
-
-const normalizeApi = (api) => ({
-    ...api,
-    enabled: api.enabled ?? true,
-    isDefault: api.isDefault ?? false,
-    endpoints: Array.isArray(api.endpoints)
-        ? api.endpoints.map(normalizeEndpoint)
-        : [],
-});
-
 export function ApiProvider({ children }) {
+    const [apis, setApis] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
 
-    const loadApis = () => {
+    useEffect(() => {
+        let isCurrent = true;
+        getApiSources()
+            .then((sources) => {
+                if (!Array.isArray(sources)) {
+                    throw new Error("The API returned an invalid source list.");
+                }
+                if (isCurrent) setApis(sources);
+            })
+            .catch((loadError) => {
+                if (isCurrent) setError(loadError.message || "Unable to load API sources.");
+            })
+            .finally(() => {
+                if (isCurrent) setLoading(false);
+            });
+        return () => {
+            isCurrent = false;
+        };
+    }, []);
+
+    const addApi = async (source) => {
+        setError(null);
         try {
-            const stored = localStorage.getItem("apis");
-            return stored ? JSON.parse(stored).map(normalizeApi) : [];
-        } catch {
-            return [];
+            const created = await createApiSource(source);
+            setApis((previous) => [
+                ...previous.map((api) => ({
+                    ...api,
+                    isDefault: created.isDefault ? false : api.isDefault,
+                })),
+                created,
+            ]);
+            return created;
+        } catch (saveError) {
+            setError(saveError.message || "Unable to add API source.");
+            throw saveError;
         }
     };
 
-    const [ apis, setApis ] = useState(loadApis);
+    const updateApi = async (id, source) => {
+        setError(null);
+        try {
+            const updated = await updateApiSource(id, source);
+            setApis((previous) => previous.map((api) => (
+                api.id === updated.id
+                    ? updated
+                    : { ...api, isDefault: updated.isDefault ? false : api.isDefault }
+            )));
+            return updated;
+        } catch (saveError) {
+            setError(saveError.message || "Unable to update API source.");
+            throw saveError;
+        }
+    };
 
-    const addApi = (api) => {
-        setApis(prev => {
-            const normalizedApi = normalizeApi({
-                ...api,
-                id: api.id ?? `${Date.now()}-${Math.random()}`,
-            });
-            const hasDefault = prev.some(existingApi => existingApi.isDefault && existingApi.enabled);
+    const removeApi = async (id) => {
+        setError(null);
+        try {
+            const remaining = await deleteApiSource(id);
+            setApis(remaining);
+        } catch (deleteError) {
+            setError(deleteError.message || "Unable to delete API source.");
+            throw deleteError;
+        }
+    };
 
-            if (!hasDefault && normalizedApi.enabled) {
-                normalizedApi.isDefault = true;
-            }
-
-            if (normalizedApi.isDefault) {
-                return prev.map(existingApi => ({
-                    ...existingApi,
-                    isDefault: false,
-                })).concat(normalizedApi);
-            }
-
-            return [...prev, normalizedApi];
-        });
-    }
-
-    const updateApi = (id, updatedApi) => {
-        setApis(prev => {
-            const normalizedApi = normalizeApi(updatedApi);
-
-            if (normalizedApi.isDefault) {
-                return prev.map(api => api.id === id
-                    ? { ...api, ...normalizedApi }
-                    : { ...api, isDefault: false }
-                );
-            }
-
-            return prev.map(api => api.id === id ? { ...api, ...normalizedApi } : api);
-        });
-    }
-
-    const removeApi = (id) => {
-        setApis(prev => {
-            const wasDefault = prev.find(api => api.id === id)?.isDefault;
-            const remainingApis = prev.filter(api => api.id !== id);
-
-            if (wasDefault && remainingApis.length > 0) {
-                const firstEnabledApi = remainingApis.find(api => api.enabled);
-                if (firstEnabledApi) {
-                    return remainingApis.map(api => api.id === firstEnabledApi.id
-                        ? { ...api, isDefault: true }
-                        : api
-                    );
-                }
-            }
-            return remainingApis;
-        });
-    }
-
-    const getApiById = (id) => {
-        return apis.find(api => api.id === id) || null;
-    }
-
-    useEffect(() => {
-        localStorage.setItem("apis", JSON.stringify(apis));
-    }, [apis]);
+    const getApiById = (id) => apis.find((api) => String(api.id) === String(id)) || null;
 
     return (
         <ApiContext.Provider value={{
             apis,
+            loading,
+            error,
             addApi,
             updateApi,
             removeApi,

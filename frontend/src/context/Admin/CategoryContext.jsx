@@ -1,15 +1,17 @@
-import { createContext, useContext, useEffect, useState } from "react";
-import { getCategories } from "../../services/categoryService.js";
-import { useRepo } from "./ReposContext.jsx";
+import { createContext, useCallback, useContext, useState } from "react";
+import {
+    getCategoriesForApiSource,
+    importApiSourceCategories,
+    setCategoriesEnabled as setCategoriesEnabledRequest,
+    updateCategory as updateCategoryRequest,
+} from "../../services/backendService.js";
 import { useApi } from "./ApiContext.jsx";
 
 const CategoryContext = createContext();
 
-const STORAGE_KEY = "categoriesBySource";
-const LEGACY_STORAGE_KEY = "categoriesByRepository";
-
 const normalizeCategory = (category) => ({
-    id: category.id,
+    ...category,
+    id: Number(category.id),
     apiName: category.apiName ?? category.name,
     displayName: category.displayName ?? category.name,
     enabled: category.enabled ?? true,
@@ -18,226 +20,148 @@ const normalizeCategory = (category) => ({
     displayOrder: Number.isFinite(Number(category.displayOrder)) ? Number(category.displayOrder) : 0,
 });
 
-const loadCategoriesFromStorage = () => {
-    const stored = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-
-    if (!stored) return {};
-
-    try {
-        const parsed = JSON.parse(stored);
-        return Object.fromEntries(
-            Object.entries(parsed).map(([sourceId, categories]) => [
-                sourceId,
-                Array.isArray(categories) ? categories.map(normalizeCategory) : [],
-            ])
-        );
-    } catch {
-        return {};
-    }
-};
-
 export function CategoryProvider({ children }) {
-
     const [selectedSourceId, setSelectedSourceId] = useState(null);
-    const [categoriesBySource, setCategoriesBySource] = useState(loadCategoriesFromStorage);
+    const [categoriesBySource, setCategoriesBySource] = useState({});
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
-
     const { apis } = useApi();
-    const { activeRepositories } = useRepo();
 
-    const loadCategories = async (source, normalizedSourceId) => {
+    const loadCategories = useCallback(async (sourceId) => {
+        if (!sourceId) return [];
         setLoading(true);
         setError(null);
-
         try {
-            const apiCategories = await getCategories(source);
-            const normalizedCategories = apiCategories.map(normalizeCategory);
-            setCategoriesBySource(prev => ({
-                ...prev,
-                [normalizedSourceId]: normalizedCategories,
+            const categories = (await getCategoriesForApiSource(sourceId)).map(normalizeCategory);
+            setCategoriesBySource((previous) => ({
+                ...previous,
+                [String(sourceId)]: categories,
             }));
-            return normalizedCategories;
-        } catch (error) {
-            setError(error.message || "Unable to load categories.");
-            console.error("Error fetching categories for source:", error);
+            return categories;
+        } catch (loadError) {
+            setError(loadError.message || "Unable to load categories.");
             return [];
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
+    const getCategoriesForApi = (apiId) => loadCategories(apiId);
+    const getCategoriesForRepository = (repositoryId) => loadCategories(repositoryId);
 
-    // TODO: only show enabled categories for repositories.
-    const getCategoriesForRepository = async (repoId) => {
-        const id = repoId ? String(repoId) : null;
-
-        if (!id) return [];
-
-        // Return cached categories
-        if (categoriesBySource[id]) {
-            return categoriesBySource[id];
-        }
-
-        const repository = activeRepositories.find(
-            repo => String(repo.id) === id
-        );
-
-        if (!repository) return [];
-
-        return loadCategories(repository, id)
-    };
-
-    const getCategoriesForApi = async (apiId) => {
-        const normalizedApiId = apiId ? String(apiId) : null;
-
-        if (!normalizedApiId) return [];
-
-        if (categoriesBySource[normalizedApiId]) {
-            return categoriesBySource[normalizedApiId];
-        }
-
-        const api = apis.find(source => String(source.id) === normalizedApiId && source.enabled);
-
-        if (!api) return [];
-
-        return loadCategories(api, normalizedApiId);
-    };
-
-    const toggleCategory = (repoId, categoryId) => {
-        setCategoriesBySource(prev => ({
-            ...prev,
-            [repoId]: (prev[repoId] ?? []).map(category =>
-                category.id === categoryId
-                    ? {
-                        ...category,
-                        enabled: !category.enabled,
-                    }
-                    : category
-            ),
+    const updateCachedCategory = (sourceId, category) => {
+        setCategoriesBySource((previous) => ({
+            ...previous,
+            [String(sourceId)]: (previous[String(sourceId)] ?? []).map((item) => (
+                item.id === category.id ? normalizeCategory(category) : item
+            )),
         }));
     };
 
-    const setCategoriesEnabled = (repoId, categoryIds, enabled) => {
-        setCategoriesBySource(prev => ({
-            ...prev,
-            [repoId]: (prev[repoId] ?? []).map(category =>
-                categoryIds.includes(category.id)
-                    ? { ...category, enabled }
-                    : category
-            ),
-        }));
+    const toggleCategory = async (sourceId, categoryId) => {
+        const category = categoriesBySource[String(sourceId)]?.find((item) => item.id === categoryId);
+        if (!category) return;
+        setError(null);
+        try {
+            const updated = await updateCategoryRequest(categoryId, { enabled: !category.enabled });
+            updateCachedCategory(sourceId, updated);
+        } catch (updateError) {
+            setError(updateError.message || "Unable to update category.");
+            throw updateError;
+        }
     };
 
-    const importCategories = (repoId, importedCategories) => {
-        const normalizedCategories = importedCategories
-            .filter(category => category.apiName || category.name || category.displayName)
-            .map(category => normalizeCategory({
-                ...category,
-                id: category.id ?? `${Date.now()}-${Math.random()}`,
-                name: category.apiName ?? category.name ?? category.displayName,
+    const setCategoriesEnabled = async (sourceId, categoryIds, enabled) => {
+        if (!categoryIds.length) return;
+        setError(null);
+        try {
+            const updated = await setCategoriesEnabledRequest(categoryIds, enabled);
+            const ids = new Set(updated.map((category) => category.id));
+            setCategoriesBySource((previous) => ({
+                ...previous,
+                [String(sourceId)]: (previous[String(sourceId)] ?? []).map((category) => (
+                    ids.has(category.id) ? { ...category, enabled } : category
+                )),
             }));
-
-        setCategoriesBySource(prev => ({
-            ...prev,
-            [repoId]: normalizedCategories,
-        }));
+        } catch (updateError) {
+            setError(updateError.message || "Unable to update categories.");
+            throw updateError;
+        }
     };
 
-    const updateCategoryDetails = (id, details) => {
-        setCategoriesBySource(prev => ({
-            ...prev,
-            [selectedSourceId]: (prev[selectedSourceId] ?? []).map(category =>
-                category.id === id ? { ...category, ...details } : category
-            ),
-        }));
+    const importCategories = async (sourceId, importedCategories) => {
+        setError(null);
+        try {
+            await importApiSourceCategories(sourceId, importedCategories);
+            return await loadCategories(sourceId);
+        } catch (importError) {
+            setError(importError.message || "Unable to import categories.");
+            throw importError;
+        }
     };
 
-    // Persist categories
-    useEffect(() => {
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(categoriesBySource)
-        );
-    }, [categoriesBySource]);
+    const updateCategoryDetails = async (id, details) => {
+        setError(null);
+        try {
+            const updated = await updateCategoryRequest(id, details);
+            updateCachedCategory(selectedSourceId, updated);
+        } catch (updateError) {
+            setError(updateError.message || "Unable to update category.");
+            throw updateError;
+        }
+    };
+
+    const renameCategory = async (id, displayName) => updateCategoryDetails(id, { displayName });
 
     const selectSource = (sourceId) => {
         const normalizedSourceId = sourceId ? String(sourceId) : null;
         setSelectedSourceId(normalizedSourceId);
-        getCategoriesForRepository(normalizedSourceId);
+        return getCategoriesForRepository(normalizedSourceId);
     };
 
     const selectApi = (apiId) => {
         const normalizedApiId = apiId ? String(apiId) : null;
         setSelectedSourceId(normalizedApiId);
-        getCategoriesForApi(normalizedApiId);
+        return getCategoriesForApi(normalizedApiId);
     };
 
-    // Rename category
-    const renameCategory = (id, displayName) => {
-        setCategoriesBySource(prev => ({
-            ...prev,
-            [selectedSourceId]: (prev[selectedSourceId] ?? []).map(category =>
-                category.id === id
-                    ? {
-                        ...category,
-                        displayName,
-                    }
-                    : category
-            ),
-        }));
-    };
-
-    // Get enabled categories from multiple sources
     const getActiveCategories = (sourceIds) => {
-        return sourceIds.flatMap(sourceId =>
+        const ids = sourceIds?.map(String) ?? Object.keys(categoriesBySource);
+        return ids.flatMap((sourceId) => (
             (categoriesBySource[sourceId] ?? [])
-                .filter(category => category.enabled)
-                .map(category => ({
-                    ...category,
-                    sourceId,
-                }))
-        );
+                .filter((category) => category.enabled)
+                .map((category) => ({ ...category, sourceId }))
+        ));
     };
-
 
     return (
-        <CategoryContext.Provider
-            value={{
-                categoriesBySource,
-                loading,
-                error,
-
-                selectedSourceId,
-                selectSource,
-                selectApi,
-
-                toggleCategory,
-                setCategoriesEnabled,
-                importCategories,
-                updateCategoryDetails,
-                renameCategory,
-                updateCategoryName: renameCategory,
-
-                getCategoriesForRepository,
-                getCategoriesForApi,
-                getActiveCategories,
-            }}
-        >
+        <CategoryContext.Provider value={{
+            categoriesBySource,
+            loading,
+            error,
+            selectedSourceId,
+            selectSource,
+            selectApi,
+            toggleCategory,
+            setCategoriesEnabled,
+            importCategories,
+            updateCategoryDetails,
+            renameCategory,
+            updateCategoryName: renameCategory,
+            getCategoriesForRepository,
+            getCategoriesForApi,
+            getActiveCategories,
+            apis,
+        }}>
             {children}
         </CategoryContext.Provider>
     );
 }
 
-
 export function useCategories() {
     const context = useContext(CategoryContext);
-
     if (!context) {
-        throw new Error(
-            "useCategories must be used within a CategoryProvider"
-        );
+        throw new Error("useCategories must be used within a CategoryProvider");
     }
-
     return context;
 }

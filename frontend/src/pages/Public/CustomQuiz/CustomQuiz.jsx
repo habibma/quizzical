@@ -1,20 +1,22 @@
-import React, { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useCategories } from "../../../context/Admin/CategoryContext";
 import { useQuiz } from "../../../context/Public/QuizContext";
 import { useSettings } from "../../../context/Admin/SettingsContext";
 import { useRepo } from "../../../context/Admin/ReposContext";
+import { getActiveCategories } from "../../../services/backendService.js";
 import Input from "../../../components/ui/Input";
 import Button from "../../../components/ui/Button/Button";
 import "./CustomQuiz.css";
 
 const CustomQuiz = () => {
-    const { categoriesBySource } = useCategories();
     const { loading, error, fetchQuestions } = useQuiz();
     const { settings } = useSettings();
     const { activeRepositories } = useRepo();
     const navigate = useNavigate();
 
+    const [categories, setCategories] = useState([]);
+    const [categoriesLoading, setCategoriesLoading] = useState(true);
+    const [categoriesError, setCategoriesError] = useState(null);
     const [selectedCategory, setSelectedCategory] = useState(null);
 
     const [quizSettings, setQuizSettings] = useState({
@@ -23,17 +25,34 @@ const CustomQuiz = () => {
         questionType: settings.questionType,
     });
 
-    const allEnabledCategories = Object.entries(categoriesBySource)
-        .flatMap(([repositoryId, categories]) =>
-            categories
-                .filter(category => category.enabled)
-                .map(category => ({
-                    ...category,
-                    repositoryId,
-                    repositoryName: activeRepositories.find(repository => String(repository.id) === repositoryId)?.title ?? 'Repository',
-                    selectionKey: `${repositoryId}-${category.id}`,
-                }))
-        );
+    useEffect(() => {
+        let isCurrent = true;
+        getActiveCategories()
+            .then((loadedCategories) => {
+                if (isCurrent) setCategories(loadedCategories);
+            })
+            .catch((loadError) => {
+                if (isCurrent) setCategoriesError(loadError.message || "Unable to load categories.");
+            })
+            .finally(() => {
+                if (isCurrent) setCategoriesLoading(false);
+            });
+        return () => {
+            isCurrent = false;
+        };
+    }, []);
+
+    const allEnabledCategories = useMemo(() => {
+        const availableSourceIds = new Set(activeRepositories.map((repository) => String(repository.id)));
+        return categories
+            .filter((category) => availableSourceIds.has(String(category.apiSourceId)))
+            .map((category) => ({
+                ...category,
+                repositoryId: category.apiSourceId,
+                repositoryName: category.sourceDisplayName,
+                selectionKey: String(category.id),
+            }));
+    }, [activeRepositories, categories]);
 
     const handleCategoryChange = (e) => {
         const selected = allEnabledCategories.find(
@@ -56,9 +75,8 @@ const CustomQuiz = () => {
         if (!selectedCategory) return;
 
         const loaded = await fetchQuestions({
-            repoId: selectedCategory.repositoryId,
-            amount: Number(quizSettings.numberOfQuestions),
-            category: selectedCategory.id,
+            categoryId: selectedCategory.id,
+            amount: Math.min(50, Number(quizSettings.numberOfQuestions)),
             difficulty: quizSettings.difficulty,
             type: quizSettings.questionType,
         });
@@ -83,7 +101,11 @@ const CustomQuiz = () => {
                         </div>
 
                         <div className="subjects">
-                            {allEnabledCategories.length > 0 ? (
+                            {categoriesLoading ? (
+                                <p className="info">Loading categories...</p>
+                            ) : categoriesError ? (
+                                <p className="error" role="alert">{categoriesError}</p>
+                            ) : allEnabledCategories.length > 0 ? (
                                 allEnabledCategories.map(category => (
                                     <Input
                                         className="subject"
@@ -129,7 +151,7 @@ const CustomQuiz = () => {
                                 value={quizSettings.numberOfQuestions}
                                 onChange={handleSettingChange}
                                 min={1}
-                                max={100}
+                                max={50}
                             />
 
                             <Input

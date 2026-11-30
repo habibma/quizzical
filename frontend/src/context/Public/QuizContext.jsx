@@ -1,6 +1,5 @@
-import { useState, useEffect, createContext, useContext } from 'react'
-import { getQuestions } from '../../services/questionService.js'
-import { useApi } from '../Admin/ApiContext'
+import { useState, createContext, useContext } from 'react'
+import { getCustomQuizQuestions } from '../../services/backendService.js'
 
 const QuizContext = createContext()
 
@@ -12,18 +11,12 @@ export const QuizProvider = ({ children }) => {
     const [error, setError] = useState(null)
     const [isQuizFinished, setIsQuizFinished] = useState(false)
 
-    const { getApiById } = useApi()
-
-    const fetchQuestions = async ({ repoId, amount, category, difficulty, type }) => {
+    const fetchQuestions = async ({ categoryId, amount, difficulty, type }) => {
         setLoading(true)
         setError(null)
 
         try {
-            const api = getApiById(repoId)
-            if (!api) {
-                throw new Error(`API with ID ${repoId} not found.`)
-            }
-            const fetchedQuestions = await getQuestions(api, { amount, category, difficulty, type })
+            const fetchedQuestions = await getCustomQuizQuestions(categoryId, { amount, difficulty, type })
             setQuestions(fetchedQuestions)
             setAnswers([])
             setScore(0)

@@ -24,6 +24,7 @@ const EndpointRow = ({
     onRemove,
     onConnect,
     connectionResult,
+    readOnly = false,
 }) => {
     const handleInputChange = (e) => {
         const { name, value } = e.target;
@@ -47,6 +48,7 @@ const EndpointRow = ({
                 name="name"
                 value={endpoint.name || ""}
                 onChange={handleInputChange}
+                disabled={readOnly}
             />
 
             <Input
@@ -61,6 +63,7 @@ const EndpointRow = ({
                     { value: "other", label: "Other" },
                 ]}
                 onChange={handleInputChange}
+                disabled={readOnly}
             />
 
             <Input
@@ -76,6 +79,7 @@ const EndpointRow = ({
                     { value: "DELETE", label: "DELETE" },
                 ]}
                 onChange={handleInputChange}
+                disabled={readOnly}
             />
 
             <Input
@@ -85,6 +89,7 @@ const EndpointRow = ({
                 value={endpoint.path || ""}
                 onChange={handleInputChange}
                 placeholder="/api/questions"
+                disabled={readOnly}
             />
 
             <Input
@@ -93,9 +98,10 @@ const EndpointRow = ({
                 name="description"
                 value={endpoint.description || ""}
                 onChange={handleInputChange}
+                disabled={readOnly}
             />
 
-            {mappingFields.length > 0 && (
+            {!readOnly && mappingFields.length > 0 && (
                 <fieldset className="endpoint-mapping">
                     <legend>Response Field Mapping</legend>
                     <div className="tooltip-info">
@@ -103,7 +109,7 @@ const EndpointRow = ({
                             content="Enter the JSON path to each field in the API response. For example, results.question refers to the question field inside the results object."
                         />
                         <p>
-                            Map the API response fields to Quizzical's expected data fields.
+                            Map the API response fields to Quizzical&apos;s expected data fields.
                         </p>
                     </div>
                     {mappingFields.map((field) => (
@@ -140,14 +146,16 @@ const EndpointRow = ({
                     onClick={() => onConnect(endpoint)}
                 />
 
-                <ActionButton
-                    action="remove"
-                    type="button"
-                    className="btn-danger remove-endpoint"
-                    label="Remove"
-                    size="sm"
-                    onClick={() => onRemove(index)}
-                />
+                {!readOnly && (
+                    <ActionButton
+                        action="remove"
+                        type="button"
+                        className="btn-danger remove-endpoint"
+                        label="Remove"
+                        size="sm"
+                        onClick={() => onRemove(index)}
+                    />
+                )}
             </div>
 
             {connectionResult?.error && (

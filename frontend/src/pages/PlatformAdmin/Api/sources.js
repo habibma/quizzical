@@ -2,9 +2,12 @@
 export const apiSources = [
   {
     id: 1,
-    name: "Open Trivia DB",
+    name: "opentdb",
+    displayName: "Open Trivia DB",
+    provider: "Open Trivia Database",
     baseUrl: "https://opentdb.com",
     enabled: true,
+    availableToTeachers: true,
     isDefault: true,
     version: "v1",
     authentication: "none", // none | apiKey | bearer
@@ -42,9 +45,12 @@ export const apiSources = [
   },
   {
     id: 2,
-    name: "The Trivia API",
+    name: "trivia-api",
+    displayName: "The Trivia API",
+    provider: "The Trivia API",
     baseUrl: "https://the-trivia-api.com/v2",
     enabled: true,
+    availableToTeachers: true,
     isDefault: false,
     version: "v1",
     authentication: "none",

@@ -203,7 +203,7 @@ docker compose logs -f backend db
 
 ## Database management
 
-For a new PostgreSQL data volume, Docker Compose runs `database/init.sql` to create the schema, `database/seed.sql` to add the sample school, and `database/migrations/001_platform_action_button_style.sql` to add the shared action-button preference. PostgreSQL only runs these initialization scripts when the data volume is empty; restarting or rebuilding containers does not apply them to an existing volume.
+For a new PostgreSQL data volume, Docker Compose runs `database/init.sql` to create the schema, `database/seed.sql` to add the sample school, and the migrations in `database/migrations/` to add platform settings, API sources, and categories. PostgreSQL only runs these initialization scripts when the data volume is empty; restarting or rebuilding containers does not apply them to an existing volume.
 
 For an existing volume that does not yet have the schema, apply it manually:
 
@@ -220,7 +220,7 @@ docker compose exec -T db psql -U postgres -d quizzical < database/seed.sql
 Apply new migrations to an existing volume manually:
 
 ```bash
-docker compose exec -T db sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/migrations/001_platform_action_button_style.sql
+docker compose exec -T db sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/migrations/002_api_sources_and_categories.sql
 ```
 
 To access PostgreSQL:

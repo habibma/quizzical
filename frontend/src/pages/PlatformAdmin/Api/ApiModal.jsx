@@ -1,62 +1,41 @@
-
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import Modal from "../../../components/ui/Modal";
 import Input from "../../../components/ui/Input";
 import Button from "../../../components/ui/Button/Button";
 import EndpointRow from "./EndpointRow";
+import { testApiSourceConnection } from "../../../services/backendService.js";
+import { apiSources } from "./sources.js";
 
 import "./Api.css";
 
-const createInitialApiData = () => ({
+const createInitialApiData = (source = apiSources[0]) => ({
     id: null,
-    name: "",
-    description: "",
-    provider: "",
-    baseUrl: "",
+    name: source.name,
+    displayName: source.displayName,
+    description: source.description ?? "",
+    provider: source.provider,
+    baseUrl: source.baseUrl,
     enabled: true,
+    availableToTeachers: true,
     isDefault: false,
-    version: "",
+    version: source.version ?? "",
     authentication: "none",
-    authDetails: {
-        apiKey: null,
-        token: null,
-    },
-    adapter: {
-        type: "generic-rest",
-        version: 1,
-    },
-    endpoints: [],
+    authDetails: {},
+    endpoints: source.endpoints.map((endpoint) => ({ ...endpoint })),
 });
 
 const normalizeApiData = (api) => {
-    if (!api) return createInitialApiData();
-
+    const source = apiSources.find((item) => item.name === api?.name) ?? apiSources[0];
     return {
-        ...createInitialApiData(),
+        ...createInitialApiData(source),
         ...api,
-        adapter: {
-            type: "generic-rest",
-            version: 1,
-        },
-        authDetails: {
-            ...createInitialApiData().authDetails,
-            ...api.authDetails,
-        },
-        endpoints: (api.endpoints || []).map((endpoint) => ({
-            ...endpoint,
-            id: endpoint.id || crypto.randomUUID(),
-            type:
-                endpoint.type ||
-                (endpoint.name?.toLowerCase() === "categories"
-                    ? "categories"
-                    : endpoint.name?.toLowerCase() === "questions"
-                      ? "questions"
-                      : "other"),
-            method: endpoint.method || "GET",
-            path: endpoint.path || "",
-            mapping: endpoint.mapping || {},
-        })),
+        name: source.name,
+        displayName: api.displayName ?? source.displayName,
+        provider: source.provider,
+        baseUrl: source.baseUrl,
+        authentication: "none",
+        endpoints: source.endpoints.map((endpoint) => ({ ...endpoint })),
     };
 };
 
@@ -68,230 +47,114 @@ const ApiModal = ({
     onSubmit,
     customClass,
 }) => {
-    const [apiData, setApiData] = useState(createInitialApiData);
+    const [apiData, setApiData] = useState(() => createInitialApiData());
     const [connectionResults, setConnectionResults] = useState({});
+    const [submitError, setSubmitError] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
         if (isOpen) {
-            setApiData(
-                isEditing && apiSource
-                    ? normalizeApiData(apiSource)
-                    : createInitialApiData()
-            );
+            setApiData(isEditing && apiSource ? normalizeApiData(apiSource) : createInitialApiData());
             setConnectionResults({});
+            setSubmitError("");
+            setSubmitting(false);
         }
     }, [isOpen, isEditing, apiSource]);
 
-    const handleInputChange = (e) => {
-        const { name, value, type, checked } = e.target;
+    const handleInputChange = (event) => {
+        const { name, value, type, checked } = event.target;
+        if (name === "name") {
+            const source = apiSources.find((item) => item.name === value);
+            if (!source) return;
+            setApiData((previous) => ({
+                ...createInitialApiData(source),
+                enabled: previous.enabled,
+                availableToTeachers: previous.availableToTeachers,
+                isDefault: previous.isDefault,
+            }));
+            setConnectionResults({});
+            return;
+        }
 
-        setApiData((prev) => ({
-            ...prev,
+        setApiData((previous) => ({
+            ...previous,
             [name]: type === "checkbox" ? checked : value,
         }));
     };
 
-    const handleAuthChange = (e) => {
-        const { name, value } = e.target;
-
-        setApiData((prev) => ({
-            ...prev,
-            authDetails: {
-                ...prev.authDetails,
-                [name]: value,
-            },
-        }));
-    };
-
-    const handleEndpointChange = (index, field, value) => {
-        setApiData((prev) => ({
-            ...prev,
-            endpoints: prev.endpoints.map((endpoint, i) =>
-                i === index
-                    ? { ...endpoint, [field]: value }
-                    : endpoint
-            ),
-        }));
-    };
-
-    const handleMappingChange = (index, field, value) => {
-        setApiData((prev) => ({
-            ...prev,
-            endpoints: prev.endpoints.map((endpoint, i) =>
-                i === index
-                    ? {
-                          ...endpoint,
-                          mapping: {
-                              ...endpoint.mapping,
-                              [field]: value,
-                          },
-                      }
-                    : endpoint
-            ),
-        }));
-    };
-
-    const addEndpoint = (type) => {
-        if (
-            type !== "other" &&
-            apiData.endpoints.some((endpoint) => endpoint.type === type)
-        ) {
-            return;
-        }
-
-        const names = {
-            categories: "Categories",
-            questions: "Questions",
-            other: "Other",
-        };
-
-        setApiData((prev) => ({
-            ...prev,
-            endpoints: [
-                ...prev.endpoints,
-                {
-                    id: crypto.randomUUID(),
-                    name: names[type],
-                    type,
-                    method: "GET",
-                    path: "",
-                    description: "",
-                    mapping: {},
-                },
-            ],
-        }));
-    };
-
-    const removeEndpoint = (index) => {
-        setApiData((prev) => ({
-            ...prev,
-            endpoints: prev.endpoints.filter((_, i) => i !== index),
-        }));
-    };
-
     const handleConnect = async (endpoint) => {
-        const endpointId = endpoint.id;
-
-        setConnectionResults((prev) => ({
-            ...prev,
-            [endpointId]: {
-                loading: true,
-                connected: false,
-                error: null,
-            },
+        setConnectionResults((previous) => ({
+            ...previous,
+            [endpoint.id]: { loading: true, connected: false, error: null },
         }));
 
         try {
-            if (!apiData.baseUrl.trim()) {
-                throw new Error("Base URL is required.");
-            }
-
-            if (!endpoint.path.trim()) {
-                throw new Error("Endpoint path is required.");
-            }
-
-            const headers = {};
-
-            if (apiData.authentication === "bearer") {
-                if (!apiData.authDetails.token) {
-                    throw new Error("Bearer token is required.");
-                }
-
-                headers.Authorization =
-                    `Bearer ${apiData.authDetails.token}`;
-            }
-
-            if (apiData.authentication === "apiKey") {
-                if (!apiData.authDetails.apiKey) {
-                    throw new Error("API key is required.");
-                }
-
-                headers["X-API-Key"] = apiData.authDetails.apiKey;
-            }
-
-            const baseUrl = apiData.baseUrl.endsWith("/")
-                ? apiData.baseUrl
-                : `${apiData.baseUrl}/`;
-
-            const path = endpoint.path.replace(/^\/+/, "");
-            const url = new URL(path, baseUrl);
-
-            const response = await fetch(url, {
-                method: endpoint.method || "GET",
-                headers,
+            await testApiSourceConnection({
+                name: apiData.name,
+                baseUrl: apiData.baseUrl,
+                endpoint,
             });
-
-            if (!response.ok) {
-                throw new Error(
-                    `Request failed with status ${response.status}.`
-                );
-            }
-
-            setConnectionResults((prev) => ({
-                ...prev,
-                [endpointId]: {
-                    loading: false,
-                    connected: true,
-                    error: null,
-                },
+            setConnectionResults((previous) => ({
+                ...previous,
+                [endpoint.id]: { loading: false, connected: true, error: null },
             }));
         } catch (error) {
-            setConnectionResults((prev) => ({
-                ...prev,
-                [endpointId]: {
+            setConnectionResults((previous) => ({
+                ...previous,
+                [endpoint.id]: {
                     loading: false,
                     connected: false,
-                    error:
-                        error.message ||
-                        "Unable to connect to this endpoint.",
+                    error: error.message || "Unable to connect to this endpoint.",
                 },
             }));
         }
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
-
-        const preparedApi = {
-            ...apiData,
-            adapter: {
-                type: "generic-rest",
-                version: 1,
-            },
-        };
-
-        onSubmit(preparedApi);
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        setSubmitError("");
+        setSubmitting(true);
+        try {
+            await onSubmit(apiData);
+        } catch (error) {
+            setSubmitError(error.message || "Unable to save API source.");
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     if (!isOpen) return null;
 
     return (
-        <Modal
-            isOpen={isOpen}
-            onClose={onClose}
-            customClass={customClass}
-        >
+        <Modal isOpen={isOpen} onClose={onClose} customClass={customClass}>
             <header className="api-modal--header">
                 <h2>{isEditing ? "Edit" : "Add"} API</h2>
             </header>
 
-            <form
-                className="api-modal--form"
-                onSubmit={handleSubmit}
-            >
-                {/* Identity */}
+            <form className="api-modal--form" onSubmit={handleSubmit}>
                 <fieldset className="form-fieldset api-form-general">
-                    <legend>Identity</legend>
-
+                    <legend>API source</legend>
                     <Input
-                        label="Name"
+                        as="select"
+                        label="Provider"
                         id="name"
                         name="name"
                         value={apiData.name}
                         onChange={handleInputChange}
+                        disabled={isEditing}
+                        options={apiSources.map((source) => ({
+                            value: source.name,
+                            label: source.displayName,
+                        }))}
+                    />
+                    <Input
+                        label="Display name"
+                        id="displayName"
+                        name="displayName"
+                        value={apiData.displayName}
+                        onChange={handleInputChange}
                         required
                     />
-
                     <Input
                         label="Description"
                         id="description"
@@ -299,93 +162,18 @@ const ApiModal = ({
                         value={apiData.description}
                         onChange={handleInputChange}
                     />
-
-                    <Input
-                        label="Provider"
-                        id="provider"
-                        name="provider"
-                        value={apiData.provider}
-                        onChange={handleInputChange}
-                    />
-                </fieldset>
-
-                {/* Connection */}
-                <fieldset className="form-fieldset api-form-connection">
-                    <legend>Connection</legend>
-
                     <Input
                         label="Base URL"
                         id="baseUrl"
                         name="baseUrl"
                         value={apiData.baseUrl}
-                        onChange={handleInputChange}
-                        required
+                        disabled
                     />
-
-                    <Input
-                        label="Version"
-                        id="version"
-                        name="version"
-                        value={apiData.version}
-                        onChange={handleInputChange}
-                    />
+                    <p>Provider URLs and supported endpoints are managed by Quizzical.</p>
                 </fieldset>
 
-                {/* Adapter */}
-                <fieldset className="form-fieldset api-form-adapter">
-                    <legend>Adapter Configuration</legend>
-                    <p>
-                        All APIs use Quizzical's Generic REST adapter.
-                        Configure endpoints and response-field mappings
-                        to integrate your API.
-                    </p>
-                </fieldset>
-
-                {/* Authentication */}
-                <fieldset className="form-fieldset api-form-authentication">
-                    <legend>Authentication</legend>
-
-                    <Input
-                        as="select"
-                        label="Authentication Type"
-                        id="authentication"
-                        name="authentication"
-                        value={apiData.authentication}
-                        options={[
-                            { value: "none", label: "None" },
-                            { value: "apiKey", label: "API Key" },
-                            { value: "bearer", label: "Bearer Token" },
-                        ]}
-                        onChange={handleInputChange}
-                    />
-
-                    {apiData.authentication === "apiKey" && (
-                        <Input
-                            type="password"
-                            label="API Key"
-                            id="apiKey"
-                            name="apiKey"
-                            value={apiData.authDetails.apiKey || ""}
-                            onChange={handleAuthChange}
-                        />
-                    )}
-
-                    {apiData.authentication === "bearer" && (
-                        <Input
-                            type="password"
-                            label="Bearer Token"
-                            id="token"
-                            name="token"
-                            value={apiData.authDetails.token || ""}
-                            onChange={handleAuthChange}
-                        />
-                    )}
-                </fieldset>
-
-                {/* Settings */}
                 <fieldset className="form-fieldset api-form-checkboxes">
                     <legend>Settings</legend>
-
                     <Input
                         type="checkbox"
                         label="Enabled"
@@ -394,7 +182,14 @@ const ApiModal = ({
                         checked={apiData.enabled}
                         onChange={handleInputChange}
                     />
-
+                    <Input
+                        type="checkbox"
+                        label="Available to teachers"
+                        id="availableToTeachers"
+                        name="availableToTeachers"
+                        checked={apiData.availableToTeachers}
+                        onChange={handleInputChange}
+                    />
                     <Input
                         type="checkbox"
                         label="Default"
@@ -405,60 +200,34 @@ const ApiModal = ({
                     />
                 </fieldset>
 
-                {/* Endpoints */}
                 <fieldset className="form-fieldset api-form-endpoints">
-                    <legend>Endpoints</legend>
-
+                    <legend>Supported endpoints</legend>
                     {apiData.endpoints.map((endpoint, index) => (
                         <EndpointRow
                             key={endpoint.id}
                             index={index}
                             endpoint={endpoint}
-                            onChange={handleEndpointChange}
-                            onMappingChange={handleMappingChange}
-                            onRemove={removeEndpoint}
+                            readOnly
                             onConnect={handleConnect}
                             connectionResult={connectionResults[endpoint.id]}
                         />
                     ))}
-
-                    <div className="api-endpoint-actions">
-                        <Button
-                            type="button"
-                            className="btn-primary"
-                            text="Add Category Endpoint"
-                            onClick={() => addEndpoint("categories")}
-                        />
-
-                        <Button
-                            type="button"
-                            className="btn-primary"
-                            text="Add Question Endpoint"
-                            onClick={() => addEndpoint("questions")}
-                        />
-
-                        <Button
-                            type="button"
-                            className="btn-secondary"
-                            text="Add Other Endpoint"
-                            onClick={() => addEndpoint("other")}
-                        />
-                    </div>
                 </fieldset>
 
-                {/* Actions */}
+                {submitError && <p className="error" role="alert">{submitError}</p>}
                 <div className="api-form-actions">
                     <Button
                         type="submit"
                         className="btn-primary"
-                        text={isEditing ? "Update API" : "Add API"}
+                        text={submitting ? "Saving..." : isEditing ? "Update API" : "Add API"}
+                        disabled={submitting}
                     />
-
                     <Button
                         type="button"
                         className="btn-secondary"
                         text="Cancel"
                         onClick={onClose}
+                        disabled={submitting}
                     />
                 </div>
             </form>

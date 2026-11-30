@@ -20,7 +20,7 @@ const Api = () => {
   const [apiToDelete, setApiToDelete] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const { apis, addApi, updateApi, removeApi } = useApi();
+  const { apis, loading, error, addApi, updateApi, removeApi } = useApi();
 
   const getHealthStatus = (api) => {
     if (!api.enabled) {
@@ -38,7 +38,7 @@ const Api = () => {
     const query = searchTerm.trim().toLowerCase();
 
     return apis.filter((api) => {
-      const searchableText = [api.name, api.adaptor, api.baseUrl, api.provider]
+      const searchableText = [api.displayName, api.name, api.adaptor, api.baseUrl, api.provider]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
@@ -83,10 +83,14 @@ const Api = () => {
     setApiToDelete(api);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (apiToDelete) {
-      removeApi(apiToDelete.id);
-      setApiToDelete(null);
+      try {
+        await removeApi(apiToDelete.id);
+        setApiToDelete(null);
+      } catch {
+        // The API context exposes the request error to this page.
+      }
     }
   };
 
@@ -96,19 +100,21 @@ const Api = () => {
     setIsEditing(false);
   }
 
-  const handleSaveApi = (api) => {
+  const handleSaveApi = async (api) => {
     if (isEditing) {
-      // Update existing API
-      updateApi(api.id, api);
+      await updateApi(api.id, api);
     } else {
-      // Add new API
-      addApi(api);
+      await addApi(api);
     }
     handleCloseModal();
   };
 
-  const handleAddSuggestedApi = (api) => {
-    addApi({ ...api, id: Date.now().toString() });
+  const handleAddSuggestedApi = async (api) => {
+    try {
+      await addApi(api);
+    } catch {
+      // The API context exposes the request error to this page.
+    }
   };
 
   const stats = {
@@ -135,6 +141,9 @@ const Api = () => {
         onDelete={handleDeleteApi}
       />
 
+      {error && <p className="error" role="alert">{error}</p>}
+      {loading && apis.length === 0 && <p role="status">Loading API sources...</p>}
+
       <ApiModal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
@@ -147,14 +156,14 @@ const Api = () => {
       <ConfirmDialog
         isOpen={Boolean(apiToDelete)}
         title="Delete API?"
-        message={`Are you sure you want to delete ${apiToDelete?.name}? This action cannot be undone.`}
+        message={`Are you sure you want to delete ${apiToDelete?.displayName ?? apiToDelete?.name}? This action cannot be undone.`}
         confirmText="Delete API"
         cancelText="Keep API"
         onConfirm={handleConfirmDelete}
         onClose={() => setApiToDelete(null)}
       />
 
-      <SuggestedApis apis={apiSources} onAddApi={handleAddSuggestedApi} />
+      <SuggestedApis apis={apiSources} existingApis={apis} loading={loading} onAddApi={handleAddSuggestedApi} />
 
       <footer className="api-footer">
         <p>Quizical &copy; 2024 | in progress...</p>

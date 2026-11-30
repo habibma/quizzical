@@ -18,7 +18,7 @@ const CategoriesModal = ({ isOpen, onClose, category, onSave, existingNames = []
         setValidationError('');
     }, [category]);
 
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault();
         const nextName = editedName.trim();
 
@@ -32,12 +32,16 @@ const CategoriesModal = ({ isOpen, onClose, category, onSave, existingNames = []
             return;
         }
 
-        onSave(category.id, {
-            displayName: nextName,
-            icon: editedIcon.trim() || ' ',
-            color: editedColor,
-            displayOrder: Number(editedOrder) || 0,
-        });
+        try {
+            await onSave(category.id, {
+                displayName: nextName,
+                icon: editedIcon.trim() || ' ',
+                color: editedColor,
+                displayOrder: Number(editedOrder) || 0,
+            });
+        } catch (error) {
+            setValidationError(error.message || 'Unable to save category changes.');
+        }
     };
 
     return (

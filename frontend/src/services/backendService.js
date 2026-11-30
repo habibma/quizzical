@@ -107,3 +107,33 @@ export const deleteSchool = (schoolId) => request(`/api/schools/${schoolId}`, { 
 
 export const getPlatformSettings = () => request('/api/platform-settings');
 export const updatePlatformSettings = (settings) => request('/api/platform-settings', jsonOptions('PUT', settings));
+
+export const getApiSources = () => request('/api/api-sources');
+export const createApiSource = (source) => request('/api/api-sources', jsonOptions('POST', source));
+export const updateApiSource = (id, source) => request(`/api/api-sources/${id}`, jsonOptions('PUT', source));
+export const deleteApiSource = (id) => request(`/api/api-sources/${id}`, { method: 'DELETE' });
+export const testApiSourceConnection = (connection) => request('/api/api-sources/test', jsonOptions('POST', connection));
+export const testApiSource = (id) => request(`/api/api-sources/${id}/test`, { method: 'POST' });
+export const syncApiSourceCategories = (id) => request(`/api/api-sources/${id}/sync-categories`, jsonOptions('POST', {}));
+export const importApiSourceCategories = (id, categories) => request(
+  `/api/api-sources/${id}/categories/import`,
+  jsonOptions('POST', { categories })
+);
+export const getCategoriesForApiSource = (id) => request(`/api/categories${buildQuery({ api_source_id: id })}`);
+export const getActiveCategories = () => request('/api/categories/active');
+export const updateCategory = (id, updates) => request(`/api/categories/${id}`, jsonOptions('PATCH', updates));
+export const setCategoriesEnabled = (categoryIds, enabled) => request(
+  '/api/categories/bulk',
+  jsonOptions('PATCH', { categoryIds, enabled })
+);
+export const getApiSourceQuestions = (id, params) => request(
+  `/api/api-sources/${id}/questions`,
+  jsonOptions('POST', {
+    ...params,
+    categoryId: params.category === 'any' ? 'any' : params.category,
+  })
+);
+export const getCustomQuizQuestions = (categoryId, params) => request(
+  '/api/custom-quiz/questions',
+  jsonOptions('POST', { ...params, categoryId })
+);

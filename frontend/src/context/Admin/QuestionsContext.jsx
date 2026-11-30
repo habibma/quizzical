@@ -1,7 +1,8 @@
 import { useState, useContext, createContext, useEffect } from 'react';
-import { getQuestions } from '../../services/questionService.js';
-import { getCategories } from '../../services/categoryService.js';
-import { useApi } from './ApiContext';
+import {
+    getApiSourceQuestions,
+    getCategoriesForApiSource,
+} from '../../services/backendService.js';
 
 const QuestionsContext = createContext();
 
@@ -26,17 +27,15 @@ export const QuestionsProvider = ({ children }) => {
     });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
-    const [countByCategory, setCountByCategory] = useState({});
-
     const fetchQuestions = async (repository, params) => {
         setLoading(true);
         setError(null);
 
         try {
-            const fetchedQuestions = await getQuestions(repository, params);
+            const fetchedQuestions = await getApiSourceQuestions(repository.apiId ?? repository.id, params);
             setQuestions(fetchedQuestions);
         } catch (err) {
-            setError(err.message);
+            setError(err.message || 'Unable to load questions.');
         } finally {
             setLoading(false);
         }
@@ -47,31 +46,15 @@ export const QuestionsProvider = ({ children }) => {
         setError(null);
 
         try {
-            const categories = await getCategories(repository);
+            const categories = await getCategoriesForApiSource(repository.apiId ?? repository.id);
             return categories;
         } catch (err) {
-            setError(err.message);
+            setError(err.message || 'Unable to load categories.');
             return [];
         } finally {
             setLoading(false);
         }
     };
-
-    /*
-    const fetchQuestionsCountByCategory = async (categoryId) => {
-        setError(null);
-        if (countByCategory[categoryId]) {
-            return countByCategory[categoryId];
-        }
-        try {
-            const count = await getCategoryQuestionsCount(defaultApi, categoryId);
-            setCountByCategory(prev => ({ ...prev, [categoryId]: count }));
-            return count;
-        } catch (err) {
-            setError(err.message);
-        }
-    };
-    */
 
     const addQuestion = (question) => {
         setCustomQuestions(prevQuestions => [...prevQuestions, { ...question, id: Date.now().toString() }]);

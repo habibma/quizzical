@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCategories } from '../../../context/Admin/CategoryContext.jsx'
 import { useApi } from '../../../context/Admin/ApiContext.jsx'
 import Button from '../../../components/ui/Button/Button'
@@ -10,6 +10,7 @@ import CategorySummary from './CategorySummary'
 import CategoryToolbar from './CategoryToolbar'
 import CategoryState from './CategoryState'
 import Pagination from '../../../components/ui/Pagination/Pagination'
+import { syncApiSourceCategories } from '../../../services/backendService.js'
 
 import './Categories.css'
 
@@ -22,6 +23,7 @@ const Categories = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [page, setPage] = useState(1);
+  const [syncing, setSyncing] = useState(false);
   const importInputRef = useRef(null);
   const PAGE_SIZE = 10;
 
@@ -50,8 +52,8 @@ const Categories = () => {
     setIsModalOpen(false);
   }
 
-  const handleSave = (id, details) => {
-    updateCategoryDetails(id, details);
+  const handleSave = async (id, details) => {
+    await updateCategoryDetails(id, details);
     closeModal();
   }
 
@@ -64,7 +66,10 @@ const Categories = () => {
     setPage(1);
   }
 
-  const categories = categoriesBySource[selectedSourceId] ?? [];
+  const categories = useMemo(
+    () => categoriesBySource[selectedSourceId] ?? [],
+    [categoriesBySource, selectedSourceId]
+  );
   const filteredCategories = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
     return categories
@@ -85,10 +90,14 @@ const Categories = () => {
     });
   };
 
-  const toggleAll = (enabled) => {
+  const toggleAll = async (enabled) => {
     if (!selectedSourceId) return;
-    setCategoriesEnabled(selectedSourceId, selectedIds, enabled);
-    setSelectedIds([]);
+    try {
+      await setCategoriesEnabled(selectedSourceId, selectedIds, enabled);
+      setSelectedIds([]);
+    } catch (updateError) {
+      window.alert(updateError.message || 'Unable to update categories.');
+    }
   };
 
   const requestDisableSelected = () => {
@@ -96,11 +105,23 @@ const Categories = () => {
     setCategoriesToDisable([...selectedIds]);
   };
 
-  const confirmDisableSelected = () => {
+  const confirmDisableSelected = async () => {
     if (!categoriesToDisable) return;
-    setCategoriesEnabled(selectedSourceId, categoriesToDisable, false);
-    setSelectedIds(currentIds => currentIds.filter(id => !categoriesToDisable.includes(id)));
-    setCategoriesToDisable(null);
+    try {
+      await setCategoriesEnabled(selectedSourceId, categoriesToDisable, false);
+      setSelectedIds(currentIds => currentIds.filter(id => !categoriesToDisable.includes(id)));
+      setCategoriesToDisable(null);
+    } catch (updateError) {
+      window.alert(updateError.message || 'Unable to update categories.');
+    }
+  };
+
+  const handleToggleCategory = async (categoryId) => {
+    try {
+      await toggleCategory(selectedSourceId, categoryId);
+    } catch (updateError) {
+      window.alert(updateError.message || 'Unable to update category.');
+    }
   };
 
   const clearControls = () => {
@@ -123,18 +144,32 @@ const Categories = () => {
     if (!file || !selectedSourceId) return;
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       try {
         const imported = JSON.parse(reader.result);
         if (!Array.isArray(imported)) throw new Error();
-        importCategories(selectedSourceId, imported);
+        await importCategories(selectedSourceId, imported);
         setPage(1);
       } catch {
-        window.alert('Unable to import categories. Use a valid JSON array.');
+        window.alert('Unable to import categories. Check the JSON array and try again.');
       }
       event.target.value = '';
     };
+
     reader.readAsText(file);
+  };
+
+  const syncSelectedCategories = async () => {
+    if (!selectedSourceId) return;
+    setSyncing(true);
+    try {
+      await syncApiSourceCategories(selectedSourceId);
+      await getCategoriesForApi(selectedSourceId);
+    } catch (syncError) {
+      window.alert(syncError.message || 'Unable to synchronize categories.');
+    } finally {
+      setSyncing(false);
+    }
   };
 
   useEffect(() => {
@@ -162,10 +197,18 @@ const Categories = () => {
         <CategorySummary
           total={categories.length}
           enabled={enabledCount}
-          selectedSource={enabledApis.find(api => String(api.id) === selectedSourceId)?.name}
+          selectedSource={enabledApis.find(api => String(api.id) === selectedSourceId)?.displayName}
         />
+        {selectedSourceId && (
+          <Button
+            className="btn-secondary"
+            text={syncing ? 'Syncing categories...' : 'Sync categories'}
+            onClick={syncSelectedCategories}
+            disabled={syncing || loading}
+          />
+        )}
         <CategoryToolbar
-          sources={enabledApis.map(api => ({ ...api, title: api.name }))}
+          sources={enabledApis.map(api => ({ ...api, title: api.displayName ?? api.name }))}
           selectedSourceId={selectedSourceId}
           onSourceChange={handleFilterChange}
           searchTerm={searchTerm}
@@ -226,7 +269,10 @@ const Categories = () => {
                   <span className="category-color-swatch" style={{ backgroundColor: category.color }} aria-hidden="true" />
                   <span>{category.icon} {category.displayName}</span>
                 </td>
-                <td className="category-api-name">{category.apiName}</td>
+                <td className="category-api-name">
+                  {category.apiName}
+                  {!category.available && <span> (not present in latest sync)</span>}
+                </td>
                 <td className="category-question-count">&mdash;</td>
                 {/* TODO: Add question count when supported by the API source */}
                 <td>
@@ -234,11 +280,12 @@ const Categories = () => {
                     <input
                       type="checkbox"
                       checked={category.enabled}
+                      disabled={!category.available}
                       aria-label={`${category.displayName} enabled`}
-                      onChange={() => toggleCategory(selectedSourceId, category.id)}
+                      onChange={() => handleToggleCategory(category.id)}
                     />
                     <span className="slider"></span>
-                    <span>{category.enabled ? 'Enabled' : 'Disabled'}</span>
+                    <span>{category.available ? (category.enabled ? 'Enabled' : 'Disabled') : 'Unavailable'}</span>
                   </label>
                 </td>
                 <td>

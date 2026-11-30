@@ -2,7 +2,7 @@ import ActionButton from "../../../components/ui/ActionButton/ActionButton";
 
 const ApiRow = ({ api, healthStatus, onEdit, onDelete }) => (
     <tr>
-        <td className="api-table__name">{api.name}</td>
+        <td className="api-table__name">{api.displayName ?? api.name}</td>
         <td>{api.adaptor}</td>
         <td>
             <span className={`status-badge ${api.enabled ? "status-badge--enabled" : "status-badge--disabled"}`}>

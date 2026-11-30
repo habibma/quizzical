@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import QuestionModal from './QuestionModal';
 import ApiQuestionsTable from './QuestionTable';
 import CustomQuestionsTable from './CustomQuestionsTable';
@@ -56,7 +56,7 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
   const availableSources = useMemo(() => (
     isTeacherView
       ? activeRepositories
-      : apis.filter(api => api.enabled).map(api => ({ ...api, title: api.name }))
+      : apis.filter(api => api.enabled).map(api => ({ ...api, title: api.displayName ?? api.name }))
   ), [isTeacherView, activeRepositories, apis]);
 
   const handleFilterChange = (name, value) => {
@@ -70,7 +70,7 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
     { value: 'any', label: 'Any Category' },
     ...filterCategories.map(category => ({
       value: category.id,
-      label: category.name,
+      label: category.displayName ?? category.name,
     }))
   ];
 

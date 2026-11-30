@@ -27,8 +27,8 @@ const CategoryModal = ({ isOpen, onClose, list, repoId, onToggleCategory, loadin
               <tr key={item.id}>
                 <td>{item.displayName}</td>
                 <td>
-                  <span className={item.enabled ? "status-enabled" : "status-disabled"}>
-                    {item.enabled ? "Available" : "Unavailable"}
+                  <span className={item.available && item.enabled ? "status-enabled" : "status-disabled"}>
+                    {!item.available ? "Not in source" : item.enabled ? "Available" : "Unavailable"}
                   </span>
                 </td>
               </tr>
