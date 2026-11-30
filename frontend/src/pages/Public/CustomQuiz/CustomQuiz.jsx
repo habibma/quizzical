@@ -9,7 +9,7 @@ import Button from "../../../components/ui/Button/Button";
 import "./CustomQuiz.css";
 
 const CustomQuiz = () => {
-    const { loading, error, fetchQuestions } = useQuiz();
+    const { loading, error, fetchQuestions, quizConfig } = useQuiz();
     const { settings } = useSettings();
     const { activeRepositories } = useRepo();
     const navigate = useNavigate();
@@ -19,11 +19,11 @@ const CustomQuiz = () => {
     const [categoriesError, setCategoriesError] = useState(null);
     const [selectedCategory, setSelectedCategory] = useState(null);
 
-    const [quizSettings, setQuizSettings] = useState({
-        numberOfQuestions: settings.numQuestions,
-        difficulty: settings.difficulty,
-        questionType: settings.questionType,
-    });
+    const [quizSettings, setQuizSettings] = useState(() => ({
+        numberOfQuestions: quizConfig?.amount ?? settings.numQuestions,
+        difficulty: quizConfig?.difficulty ?? settings.difficulty,
+        questionType: quizConfig?.type ?? settings.questionType,
+    }));
 
     useEffect(() => {
         let isCurrent = true;
@@ -48,11 +48,15 @@ const CustomQuiz = () => {
             .filter((category) => availableSourceIds.has(String(category.apiSourceId)))
             .map((category) => ({
                 ...category,
-                repositoryId: category.apiSourceId,
-                repositoryName: category.sourceDisplayName,
                 selectionKey: String(category.id),
             }));
     }, [activeRepositories, categories]);
+
+    useEffect(() => {
+        if (!quizConfig) return;
+        const category = allEnabledCategories.find(item => String(item.id) === String(quizConfig.categoryId));
+        if (category) setSelectedCategory(category);
+    }, [allEnabledCategories, quizConfig]);
 
     const handleCategoryChange = (e) => {
         const selected = allEnabledCategories.find(
@@ -109,17 +113,13 @@ const CustomQuiz = () => {
                                 allEnabledCategories.map(category => (
                                     <Input
                                         className="subject"
-                                        key={`${category.repositoryId}-${category.id}`}
+                                        key={category.id}
                                         type="radio"
-                                                    label={
-                                                        <span>
-                                                            <strong>{category.displayName}</strong>
-                                                        </span>
-                                                    }
+                                        label={<strong>{category.displayName}</strong>}
                                         name="category"
-                                        id={`${category.repositoryId}-${category.id}`}
-                                                    radioValue={category.selectionKey}
-                                                    value={selectedCategory?.selectionKey ?? ""}
+                                        id={`category-${category.id}`}
+                                        radioValue={category.selectionKey}
+                                        value={selectedCategory?.selectionKey ?? ""}
                                         onChange={handleCategoryChange}
                                     />
                                 ))
@@ -201,7 +201,7 @@ const CustomQuiz = () => {
                         />
                         {selectedCategory && (
                             <p className="quiz-summary">
-                                {selectedCategory.displayName} · {selectedCategory.repositoryName} · {quizSettings.numberOfQuestions} questions · {quizSettings.difficulty} · {quizSettings.questionType}
+                                {selectedCategory.displayName} · {quizSettings.numberOfQuestions} questions · {quizSettings.difficulty} · {quizSettings.questionType}
                             </p>
                         )}
                     </div>

@@ -18,6 +18,10 @@ const Settings = () => {
     actionButtonStyleLoading,
     actionButtonStyleError,
     saveActionButtonStyle,
+    quizPresentationMode,
+    quizPresentationModeLoading,
+    quizPresentationModeError,
+    saveQuizPresentationMode,
   } = useSettings();
   const [inputs, setInputs] = useState(settings);
   const [isSaved, setIsSaved] = useState(false);
@@ -25,9 +29,14 @@ const Settings = () => {
   const [isActionButtonStyleSaved, setIsActionButtonStyleSaved] = useState(false);
   const [isSavingActionButtonStyle, setIsSavingActionButtonStyle] = useState(false);
   const [actionButtonStyleSaveError, setActionButtonStyleSaveError] = useState('');
+  const [quizPresentationModeInput, setQuizPresentationModeInput] = useState(quizPresentationMode);
+  const [isQuizPresentationModeSaved, setIsQuizPresentationModeSaved] = useState(false);
+  const [isSavingQuizPresentationMode, setIsSavingQuizPresentationMode] = useState(false);
+  const [quizPresentationModeSaveError, setQuizPresentationModeSaveError] = useState('');
 
   const isDirty = JSON.stringify(inputs) !== JSON.stringify(settings);
   const isActionButtonStyleDirty = actionButtonStyleInput !== actionButtonStyle;
+  const isQuizPresentationModeDirty = quizPresentationModeInput !== quizPresentationMode;
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -65,6 +74,21 @@ const Settings = () => {
     }
   };
 
+  const handleSaveQuizPresentationMode = async (event) => {
+    event.preventDefault();
+    setIsSavingQuizPresentationMode(true);
+    setQuizPresentationModeSaveError('');
+
+    try {
+      await saveQuizPresentationMode(quizPresentationModeInput);
+      setIsQuizPresentationModeSaved(true);
+    } catch (error) {
+      setQuizPresentationModeSaveError(error.message || 'Unable to save the quiz presentation mode.');
+    } finally {
+      setIsSavingQuizPresentationMode(false);
+    }
+  };
+
   useEffect(() => {
     setInputs(settings);
   }, [settings]);
@@ -72,6 +96,10 @@ const Settings = () => {
   useEffect(() => {
     setActionButtonStyleInput(actionButtonStyle);
   }, [actionButtonStyle]);
+
+  useEffect(() => {
+    setQuizPresentationModeInput(quizPresentationMode);
+  }, [quizPresentationMode]);
 
 
   return (
@@ -123,6 +151,74 @@ const Settings = () => {
                 <div><dt>Format</dt><dd>{inputs.questionType === 'any' ? 'Any type' : inputs.questionType === 'boolean' ? 'True-False' : 'Multiple choice'}</dd></div>
               </dl>
               {isSaved && <p className='saved-message' role='status'>Defaults saved successfully.</p>}
+            </aside>
+          </div>
+        </section>
+
+        <section className='settings-panel settings-panel--active'>
+          <div className='panel-heading'>
+            <div>
+              <h2>Question presentation</h2>
+              <p>Choose how questions appear to learners in every custom quiz.</p>
+            </div>
+            <span className='panel-status'>Available</span>
+          </div>
+          <div className='settings-grid'>
+            <form onSubmit={handleSaveQuizPresentationMode} className='settings-form'>
+              <div className='settings-section'>
+                <div className='section-heading'>
+                  <h3>Quiz layout</h3>
+                  <p>This global setting applies to all learners and new quizzes.</p>
+                </div>
+                <div className='form-fields'>
+                  <Input
+                    as='select'
+                    id='quizPresentationMode'
+                    name='quizPresentationMode'
+                    label='Question layout'
+                    value={quizPresentationModeInput}
+                    onChange={(event) => {
+                      setQuizPresentationModeInput(event.target.value);
+                      setIsQuizPresentationModeSaved(false);
+                      setQuizPresentationModeSaveError('');
+                    }}
+                    disabled={quizPresentationModeLoading || isSavingQuizPresentationMode}
+                    options={[
+                      { value: 'all_at_once', label: 'All questions on one page' },
+                      { value: 'one_at_a_time', label: 'One question at a time' },
+                    ]}
+                  />
+                </div>
+                {(quizPresentationModeError || quizPresentationModeSaveError) && (
+                  <p className='settings-error' role='alert'>
+                    {quizPresentationModeSaveError || `Unable to load platform settings: ${quizPresentationModeError}`}
+                  </p>
+                )}
+              </div>
+              <div className='form-actions'>
+                <Button
+                  className='form-btn'
+                  type='submit'
+                  disabled={quizPresentationModeLoading || isSavingQuizPresentationMode || !isQuizPresentationModeDirty}
+                  text={isSavingQuizPresentationMode ? 'Saving...' : isQuizPresentationModeSaved ? 'Saved' : 'Save Changes'}
+                />
+              </div>
+            </form>
+            <aside className='settings-summary' aria-label='Current question presentation'>
+              <p className='eyebrow'>Current setup</p>
+              <h3>{quizPresentationMode === 'one_at_a_time' ? 'Focused quiz flow' : 'Full quiz overview'}</h3>
+              <p className='summary-copy'>
+                {quizPresentationMode === 'one_at_a_time'
+                  ? 'Learners answer one question at a time and can move back to change earlier answers.'
+                  : 'Learners see all quiz questions together and can answer them in any order.'}
+              </p>
+              <dl>
+                <div>
+                  <dt>Question layout</dt>
+                  <dd>{quizPresentationMode === 'one_at_a_time' ? 'One at a time' : 'All on one page'}</dd>
+                </div>
+              </dl>
+              {isQuizPresentationModeSaved && <p className='saved-message' role='status'>Question presentation saved successfully.</p>}
             </aside>
           </div>
         </section>

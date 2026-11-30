@@ -35,16 +35,27 @@ const Options = ({ id, questionId, option, selectedOption, answer, onChange, isQ
     )
 }
 
-const Questionnaire = ({ questions, onChange, isQuizFinished, answers }) => {
+const Questionnaire = ({
+    questions,
+    onChange,
+    isQuizFinished,
+    answers,
+    questionNumberOffset = 0,
+    headingRef,
+}) => {
 
     const questionnaire = questions.map((question, index) => {
 
-        const answerMap = Object.fromEntries(answers.map(answer => [answer.questionId, answer.answer]));
-        const selectedOption = answerMap[question.id];
+        const selectedOption = answers.find(answer => answer.questionId === question.id)?.answer;
         return (
             <li key={question.id} id={question.id} className='question-item'>
-                <h3 className='question-text' id={`question-${question.id}`}>
-                    <span className='question-number'>Question {index + 1}</span>
+                <h3
+                    className='question-text'
+                    id={`question-${question.id}`}
+                    ref={headingRef}
+                    tabIndex={headingRef ? -1 : undefined}
+                >
+                    <span className='question-number'>Question {questionNumberOffset + index + 1}</span>
                     {decode(question.question)}
                 </h3>
                 <fieldset className='options' aria-labelledby={`question-${question.id}`}>

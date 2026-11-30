@@ -1,9 +1,129 @@
 .result-page {
     display: flex;
+    width: min(900px, 100%);
+    min-height: calc(100vh - 80px);
+    margin: 0 auto;
+    padding: 40px 20px;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    height: 100vh;
+    gap: 24px;
+    color: var(--text-primary-color);
+}
+
+.result-header {
+    width: 100%;
+    padding: 28px;
+    border: 1px solid color-mix(in srgb, var(--primary-color) 25%, transparent);
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--primary-color) 7%, var(--surface-color));
     text-align: center;
-    gap: 1rem;
+}
+
+.result-header h1,
+.result-header p {
+    margin: 0;
+}
+
+.result-eyebrow {
+    margin-bottom: 8px !important;
+    color: var(--primary-color);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.result-score {
+    margin-top: 12px !important;
+    font-size: 1.2rem;
+}
+
+.result-score strong {
+    color: var(--primary-color);
+    font-size: 1.5rem;
+}
+
+.result-percentage {
+    margin-top: 4px !important;
+    color: var(--text-secondary-color);
+}
+
+.result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+}
+
+.result-review {
+    width: 100%;
+}
+
+.result-review h2 {
+    margin: 0 0 16px;
+}
+
+.result-review ol {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    flex-direction: column;
+    gap: 12px;
+    list-style: none;
+}
+
+.result-review__item {
+    padding: 18px;
+    border: 1px solid color-mix(in srgb, var(--text-secondary-color) 22%, transparent);
+    border-left: 4px solid var(--danger-color);
+    border-radius: var(--radius-sm);
+    background: var(--surface-color);
+}
+
+.result-review__item--correct {
+    border-left-color: var(--success-color);
+}
+
+.result-review__item h3,
+.result-review__item p {
+    margin: 0;
+}
+
+.result-review__status {
+    margin-bottom: 8px !important;
+    color: var(--danger-color);
+    font-weight: 700;
+}
+
+.result-review__item--correct .result-review__status {
+    color: var(--success-color);
+}
+
+.result-review__item h3 {
+    margin-bottom: 12px;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.result-review__item p + p {
+    margin-top: 6px;
+}
+
+.result-error {
+    color: var(--danger-color);
+}
+
+@media (max-width: 600px) {
+    .result-page {
+        padding: 24px 16px 32px;
+    }
+
+    .result-actions {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .result-actions .btn {
+        width: 100%;
+    }
 }

@@ -3,6 +3,15 @@ import { getCustomQuizQuestions } from '../../services/backendService.js'
 
 const QuizContext = createContext()
 
+const shuffleOptions = (options) => {
+    const shuffled = [...options];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    }
+    return shuffled;
+};
+
 export const QuizProvider = ({ children }) => {
     const [questions, setQuestions] = useState([])
     const [answers, setAnswers] = useState([])
@@ -10,6 +19,7 @@ export const QuizProvider = ({ children }) => {
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState(null)
     const [isQuizFinished, setIsQuizFinished] = useState(false)
+    const [quizConfig, setQuizConfig] = useState(null)
 
     const fetchQuestions = async ({ categoryId, amount, difficulty, type }) => {
         setLoading(true)
@@ -17,11 +27,16 @@ export const QuizProvider = ({ children }) => {
 
         try {
             const fetchedQuestions = await getCustomQuizQuestions(categoryId, { amount, difficulty, type })
-            setQuestions(fetchedQuestions)
+            setQuestions(fetchedQuestions.map(question => ({
+                ...question,
+                options: shuffleOptions(question.options),
+            })))
             setAnswers([])
             setScore(0)
+            setIsQuizFinished(false)
+            setQuizConfig({ categoryId, amount, difficulty, type })
         } catch (err) {
-            setError(err.message)
+            setError(err.message || 'Unable to load quiz questions.')
             return false
         } finally {
             setLoading(false)
@@ -42,12 +57,14 @@ export const QuizProvider = ({ children }) => {
         })
     }
 
-    const checkAnswers = () => {
+    const finishQuiz = () => {
         const newScore = questions.reduce((acc, question) => {
             const userAnswer = answers.find(a => a.questionId === question.id)
             return userAnswer?.answer === question.answer ? acc + 1 : acc
         }, 0)
         setScore(newScore)
+        setIsQuizFinished(true)
+        return newScore
     }
 
     const resetQuiz = () => {
@@ -56,11 +73,7 @@ export const QuizProvider = ({ children }) => {
         setScore(0)
         setError(null)
         setIsQuizFinished(false)
-    }
-
-    const finishQuiz = () => {
-        checkAnswers()
-        setIsQuizFinished(true)
+        setQuizConfig(null)
     }
 
     return (
@@ -70,6 +83,7 @@ export const QuizProvider = ({ children }) => {
             score,
             loading,
             error,
+            quizConfig,
             fetchQuestions,
             selectAnswer,
             resetQuiz,

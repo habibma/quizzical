@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuiz } from '../../../context/Public/QuizContext.jsx'
+import { useSettings } from '../../../context/Admin/SettingsContext.jsx'
 import Questionnaire from './Questionnaire'
 import Button from "../../../components/ui/Button/Button"
 
@@ -9,8 +10,16 @@ import './Quiz.css'
 function Quiz() {
 
   const { questions, answers, loading, error, selectAnswer, finishQuiz, isQuizFinished } = useQuiz();
+  const { quizPresentationMode, quizPresentationModeLoading } = useSettings();
   const navigate = useNavigate();
   const [validationMessage, setValidationMessage] = useState('');
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const questionHeadingRef = useRef(null);
+  const isOneAtATime = quizPresentationMode === 'one_at_a_time';
+
+  useEffect(() => {
+    if (isOneAtATime) questionHeadingRef.current?.focus();
+  }, [currentQuestionIndex, isOneAtATime]);
 
   const handleSelect = (questionId, answerId) => {
     selectAnswer(questionId, answerId);
@@ -21,19 +30,16 @@ function Quiz() {
     answers.some(answer => answer.questionId === question.id)
   ).length;
 
-  const handleCheckAnswers = () => {
+  const handleFinishQuiz = () => {
     const unansweredCount = questions.length - answeredCount;
 
     if (unansweredCount > 0) {
-      setValidationMessage(`Answer ${unansweredCount} remaining ${unansweredCount === 1 ? 'question' : 'questions'} before checking your answers.`);
+      setValidationMessage(`Answer ${unansweredCount} remaining ${unansweredCount === 1 ? 'question' : 'questions'} before finishing the quiz.`);
       return;
     }
 
     setValidationMessage('');
     finishQuiz();
-  };
-
-  const navigateToResult = () => {
     navigate('/result');
   }
 
@@ -53,9 +59,9 @@ function Quiz() {
         )}
       </header>
 
-      {loading ? (
+      {loading || quizPresentationModeLoading ? (
         <div className='quiz-state' role='status'>
-          <p>Loading questions...</p>
+          <p>{loading ? 'Loading questions...' : 'Loading quiz settings...'}</p>
         </div>
       ) : error ? (
         <div className='quiz-state quiz-state--error' role='alert'>
@@ -76,27 +82,46 @@ function Quiz() {
       ) : (
         <>
         <Questionnaire
-          questions={questions}
+          questions={isOneAtATime ? [questions[currentQuestionIndex]] : questions}
           onChange={handleSelect}
           isQuizFinished={isQuizFinished}
           answers={answers}
+          questionNumberOffset={isOneAtATime ? currentQuestionIndex : 0}
+          headingRef={isOneAtATime ? questionHeadingRef : undefined}
         />
+        {isOneAtATime && (
+          <progress
+            className='quiz-step-progress'
+            max={questions.length}
+            value={currentQuestionIndex + 1}
+            aria-label={`Question ${currentQuestionIndex + 1} of ${questions.length}`}
+          />
+        )}
         {validationMessage && (
           <p className='quiz-validation' role='alert'>{validationMessage}</p>
         )}
         <div className='action-buttons'>
-          <Button
-            onClick={handleCheckAnswers}
-            disabled={isQuizFinished}
-            className='btn btn-primary'
-            text={isQuizFinished ? 'Answers checked' : 'Check answers'}
-          />
-          <Button
-            onClick={navigateToResult}
-            disabled={!isQuizFinished}
-            className='btn btn-secondary'
-            text='View result'
-          />
+          {isOneAtATime && (
+            <Button
+              onClick={() => setCurrentQuestionIndex(index => Math.max(0, index - 1))}
+              disabled={currentQuestionIndex === 0}
+              className='btn btn-secondary'
+              text='Previous'
+            />
+          )}
+          {isOneAtATime && currentQuestionIndex < questions.length - 1 ? (
+            <Button
+              onClick={() => setCurrentQuestionIndex(index => Math.min(questions.length - 1, index + 1))}
+              className='btn btn-primary'
+              text='Next'
+            />
+          ) : (
+            <Button
+              onClick={handleFinishQuiz}
+              className='btn btn-primary'
+              text='Finish quiz'
+            />
+          )}
         </div>
         </>
       )}
