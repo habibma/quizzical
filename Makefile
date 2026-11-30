@@ -41,3 +41,10 @@ shell-frontend:
 # Stop containers and delete database volume (DANGEROUS)
 clean:
 	docker compose down -v
+
+fclean:
+	docker compose down -v --rmi all --remove-orphans
+
+re:
+	docker compose down -v --rmi all --remove-orphans
+	docker compose up --build -d
