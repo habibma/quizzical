@@ -456,6 +456,15 @@
     min-width: 0;
 }
 
+.tooltip-info {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-start;
+    justify-items: flex-start;
+    grid-column: 1 / -1;
+    gap: 0.4rem;
+}
+
 /* Endpoint actions */
 
 .endpoint-actions,

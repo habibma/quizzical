@@ -334,7 +334,6 @@ const ApiModal = ({
                 {/* Adapter */}
                 <fieldset className="form-fieldset api-form-adapter">
                     <legend>Adapter Configuration</legend>
-
                     <p>
                         All APIs use Quizzical's Generic REST adapter.
                         Configure endpoints and response-field mappings

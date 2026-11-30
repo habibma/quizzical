@@ -3,7 +3,6 @@
     position: relative;
     display: inline-block;
     cursor: pointer;
-    margin-left: 0.5rem;
     vertical-align: top;
 }
 
@@ -14,7 +13,6 @@
     background-color: var(--primary-color);
     color: var(--text-primary-color);
     text-align: center;
-    line-height: 16px;
     font-size: 12px;
     border-radius: 50%;
 }

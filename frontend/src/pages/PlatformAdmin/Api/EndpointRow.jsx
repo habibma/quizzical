@@ -33,8 +33,8 @@ const EndpointRow = ({
         endpoint.type === "questions"
             ? QUESTION_MAPPING_FIELDS
             : endpoint.type === "categories"
-              ? CATEGORY_MAPPING_FIELDS
-              : [];
+                ? CATEGORY_MAPPING_FIELDS
+                : [];
 
     return (
         <div className="api-form-endpoint">
@@ -97,16 +97,14 @@ const EndpointRow = ({
             {mappingFields.length > 0 && (
                 <fieldset className="endpoint-mapping">
                     <legend>Response Field Mapping</legend>
-
-                    <InfoTooltip
-                        content="Enter the JSON path to each field in the API response. For example, results.question refers to the question field inside the results object."
-                    />
-
-                    <p>
-                        Map the API response fields to Quizzical's expected
-                        data fields.
-                    </p>
-
+                    <div className="tooltip-info">
+                        <InfoTooltip
+                            content="Enter the JSON path to each field in the API response. For example, results.question refers to the question field inside the results object."
+                        />
+                        <p>
+                            Map the API response fields to Quizzical's expected data fields.
+                        </p>
+                    </div>
                     {mappingFields.map((field) => (
                         <Input
                             key={field.name}
