@@ -10,8 +10,8 @@ const ApiTable = ({ apis, getHealthStatus, onEdit, onDelete }) => (
                     <th>Adaptor</th>
                     <th>Status</th>
                     <th>
-                        Health
                         <InfoTooltip content={"Healthy: enabled and has at least one endpoint\nWarning: enabled but no endpoint configured\nOffline: API is disabled"} />
+                        Health
                     </th>
                     <th>Default</th>
                     <th>Endpoints</th>
