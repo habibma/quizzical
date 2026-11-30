@@ -1,4 +1,4 @@
-import ActionButton from "../../../components/ui/ActionButton/ActionButton";
+import Button from "../../../components/ui/Button/Button";
 import AdminPageHeader from "../../../components/ui/AdminPageHeader/AdminPageHeader";
 
 const ApiHeader = ({ onAddApi }) => (
@@ -6,7 +6,7 @@ const ApiHeader = ({ onAddApi }) => (
         eyebrow="Platform Admin"
         title="APIs"
         description="Manage and monitor your connected quiz providers."
-        actions={<ActionButton action="add" className="btn-primary" label="Add API" onClick={onAddApi} />}
+        actions={<Button className="btn-primary" text="Add API" onClick={onAddApi} />}
         classNames={{
             root: "api-header",
             content: "api-header--content",
