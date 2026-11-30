@@ -56,7 +56,7 @@ export const TeachersProvider = ({ children }) => {
         } catch (error) {
             console.error(error);
             setTeachers([]);
-            setError('Unable to load teachers.');
+            setError(error.message || 'Unable to load teachers.');
         } finally {
             setLoading(false);
         }

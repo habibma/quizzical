@@ -4,7 +4,7 @@ import {
     createClass,
     updateClass,
     deleteClass,
-    getSchoolId,
+    resolveSchoolId,
 } from '../../services/backendService';
 
 const ClassesContext = createContext(null);
@@ -19,10 +19,10 @@ const normalizeClass = (classroom = {}) => ({
     teacher_id: classroom.teachers?.[0]?.id ?? classroom.teacher_id ?? null,
 });
 
-const buildClassPayload = (classData) => ({
+const buildClassPayload = async (classData) => ({
     name: classData.name,
     description: classData.description || '',
-    school_id: classData.school_id ?? getSchoolId(),
+    school_id: classData.school_id ?? await resolveSchoolId(),
     teacher_ids: classData.teacher_ids ?? (classData.teacher_id ? [Number(classData.teacher_id)] : []),
 });
 
@@ -50,7 +50,7 @@ export const ClassesProvider = ({ children }) => {
 
     const addClass = async (classData) => {
         try {
-            const createdClass = await createClass(buildClassPayload(classData));
+            const createdClass = await createClass(await buildClassPayload(classData));
             await refreshClasses();
             return createdClass;
         } catch (err) {
@@ -62,7 +62,7 @@ export const ClassesProvider = ({ children }) => {
     const updateClassItem = async (classData) => {
         try {
             const classId = classData.id;
-            const updatedClass = await updateClass(classId, buildClassPayload(classData));
+            const updatedClass = await updateClass(classId, await buildClassPayload(classData));
             await refreshClasses();
             return updatedClass;
         } catch (err) {

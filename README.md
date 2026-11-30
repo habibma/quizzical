@@ -203,15 +203,15 @@ docker compose logs -f backend db
 
 ## Database management
 
-The database schema is initialized from `database/init.sql` when PostgreSQL first initializes an empty data volume.
+For a new PostgreSQL data volume, Docker Compose runs `database/init.sql` to create the schema, then `database/seed.sql` to add the sample school. PostgreSQL only runs these initialization scripts when the data volume is empty; restarting or rebuilding containers does not apply them to an existing volume.
 
-To apply the schema manually:
+For an existing volume that does not yet have the schema, apply it manually:
 
 ```bash
 docker compose exec -T db psql -U postgres -d quizzical < database/init.sql
 ```
 
-To insert initial development data:
+Then add the sample school if needed:
 
 ```bash
 docker compose exec -T db psql -U postgres -d quizzical < database/seed.sql

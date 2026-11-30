@@ -67,7 +67,7 @@ const ClassModal = ({ isOpen, onClose, onSave, classItem = null, saving = false,
   const teacherHelp = teachersLoading
     ? 'Loading teachers...'
     : teachersError
-      ? 'Unable to load teachers.'
+      ? teachersError
       : teachers.length
         ? 'Select one or more teachers, or leave this unassigned.'
         : 'No teachers are available yet.';

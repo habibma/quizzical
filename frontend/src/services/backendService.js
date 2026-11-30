@@ -78,7 +78,10 @@ export const createStudent = (studentData) => request('/api/students', jsonOptio
 export const updateStudent = (studentId, studentData) => request(`/api/students/${studentId}`, jsonOptions('PUT', studentData));
 export const deleteStudent = (studentId) => request(`/api/students/${studentId}`, { method: 'DELETE' });
 
-export const getTeachers = () => request(`/api/teachers${schoolQuery()}`);
+export const getTeachers = async () => {
+  const schoolId = await resolveSchoolId();
+  return request(`/api/teachers${buildQuery({ school_id: schoolId })}`);
+};
 export const getTeacher = (teacherId) => request(`/api/teachers/${teacherId}`);
 export const createTeacher = (teacherData) => request('/api/teachers', jsonOptions('POST', teacherData));
 export const updateTeacher = (teacherId, teacherData) => request(`/api/teachers/${teacherId}`, jsonOptions('PUT', teacherData));
