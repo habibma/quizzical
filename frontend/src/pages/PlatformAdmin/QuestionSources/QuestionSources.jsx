@@ -33,7 +33,6 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedQuestion, setSelectedQuestion] = useState(null);
-  const [selectedApiIds, setSelectedApiIds] = useState([]);
   const [selectedCustomIds, setSelectedCustomIds] = useState([]);
   const [questionToDelete, setQuestionToDelete] = useState(null);
   const [apiPage, setApiPage] = useState(1);
@@ -47,8 +46,6 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
     addQuestion,
     updateQuestion,
     deleteQuestions,
-    visibilityMap,
-    setQuestionVisibility,
     fetchCategories,
   } = useQuestions();
   const { activeRepositories } = useRepo();
@@ -112,15 +109,6 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
     closeModal();
   };
 
-  const toggleVisibility = (questionId) => {
-    const id = String(questionId);
-    setQuestionVisibility([id], !visibilityMap[id]);
-  }
-
-  const isVisible = (questionId) => {
-    return visibilityMap[String(questionId)] || false;
-  }
-
   const handleSelection = (ids, isSelected, setSelectedIds) => {
     setSelectedIds((currentIds) => {
       const nextIds = new Set(currentIds);
@@ -142,12 +130,6 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
     deleteQuestions(questionToDelete.ids);
     setSelectedCustomIds((ids) => ids.filter((id) => !questionToDelete.ids.includes(id)));
     setQuestionToDelete(null);
-  };
-
-  const handleBulkVisibility = (isVisibleValue) => {
-    if (selectedApiIds.length === 0) return;
-    setQuestionVisibility(selectedApiIds, isVisibleValue);
-    setSelectedApiIds([]);
   };
 
   const { repository, category, difficulty, type } = filters;
@@ -230,7 +212,6 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
     }
 
     setApiPage(1);
-    setSelectedApiIds([]);
     fetchQuestions(selectedRepo, { amount: 50, category, difficulty, type });
   }, [isTeacherView, repository, category, difficulty, type, availableSources]);
 
@@ -271,7 +252,6 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
         <QuestionSummary
           apiCount={isTeacherView ? 0 : displayedApiQuestions.length}
           customCount={isTeacherView ? filteredCustomQuestions.length : 0}
-          visibleCount={isTeacherView ? 0 : displayedApiQuestions.filter((question) => isVisible(question.id)).length}
           selectedApi={isTeacherView ? 'My question library' : activeRepositories.find((repo) => repo.id === repository)?.title}
           isTeacherView={isTeacherView}
         />
@@ -301,12 +281,8 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
           >
           <ApiQuestionsTable
             questions={paginatedApiQuestions}
-            onToggleVisibility={toggleVisibility}
-            isVisible={isVisible}
             loading={loading}
             error={error}
-            selectedIds={selectedApiIds}
-            onSelect={(ids, checked) => handleSelection(ids, checked, setSelectedApiIds)}
             onRetry={() => {
               const selectedRepo = availableSources.find((repo) => String(repo.id) === String(repository));
               if (selectedRepo) fetchQuestions(selectedRepo, { amount: 50, category, difficulty, type });

@@ -1,6 +1,6 @@
 import SummaryCards from '../../../components/ui/SummaryCards/SummaryCards';
 
-const QuestionSummary = ({ apiCount, customCount, visibleCount, selectedApi, isTeacherView }) => (
+const QuestionSummary = ({ apiCount, customCount, selectedApi, isTeacherView }) => (
   <SummaryCards
     ariaLabel="Question summary"
     className="question-summary"
@@ -8,7 +8,6 @@ const QuestionSummary = ({ apiCount, customCount, visibleCount, selectedApi, isT
     items={[
       { label: 'API Questions', value: apiCount },
       { label: 'Custom Questions', value: customCount },
-      { label: 'Visible', value: visibleCount },
       {
         label: isTeacherView ? 'Repository' : 'API',
         value: selectedApi || (isTeacherView ? 'Choose a repository' : 'Choose an API'),

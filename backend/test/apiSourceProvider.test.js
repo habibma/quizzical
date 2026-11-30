@@ -86,8 +86,14 @@ test("fetches questions with a category's external ID and normalizes provider te
         results: [{
           question: "Who said &quot;hello&quot;?",
           type: "boolean",
+          difficulty: "medium",
           correct_answer: "True",
           incorrect_answers: ["False"],
+        }, {
+          question: "Missing difficulty?",
+          type: "multiple",
+          correct_answer: "Yes",
+          incorrect_answers: ["No"],
         }],
       }),
     };
@@ -99,7 +105,9 @@ test("fetches questions with a category's external ID and normalizes provider te
     );
     assert.equal(questions[0].question, 'Who said "hello"?');
     assert.equal(questions[0].answer, "True");
+    assert.equal(questions[0].difficulty, "medium");
     assert.deepEqual(questions[0].options, ["False", "True"]);
+    assert.equal(questions[1].difficulty, "unknown");
   });
 });
 
@@ -113,6 +121,7 @@ test("fetches The Trivia API questions using its category and difficulty paramet
       json: async () => [{
         question: { text: "Which art form is this?" },
         type: "boolean",
+        difficulty: "hard",
         correctAnswer: "True",
         incorrectAnswers: ["False"],
       }],
@@ -126,5 +135,6 @@ test("fetches The Trivia API questions using its category and difficulty paramet
     assert.equal(questions[0].question, "Which art form is this?");
     assert.equal(questions[0].answer, "True");
     assert.equal(questions[0].type, "boolean");
+    assert.equal(questions[0].difficulty, "hard");
   });
 });

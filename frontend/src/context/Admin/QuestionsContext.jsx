@@ -17,14 +17,6 @@ export const QuestionsProvider = ({ children }) => {
             return [];
         }
     });
-    const [visibilityMap, setVisibilityMap] = useState(() => {
-        try {
-            const storedVisibility = localStorage.getItem('questionVisibility');
-            return storedVisibility ? JSON.parse(storedVisibility) : {};
-        } catch {
-            return {};
-        }
-    });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const fetchQuestions = async (repository, params) => {
@@ -70,20 +62,9 @@ export const QuestionsProvider = ({ children }) => {
         setCustomQuestions(prevQuestions => prevQuestions.filter(question => !ids.includes(question.id)));
     };
 
-    const setQuestionVisibility = (ids, isVisible) => {
-        setVisibilityMap(prevVisibility => ids.reduce((nextVisibility, id) => ({
-            ...nextVisibility,
-            [id]: isVisible,
-        }), prevVisibility));
-    };
-
     useEffect(() => {
         localStorage.setItem('customQuestions', JSON.stringify(customQuestions));
     }, [customQuestions]);
-
-    useEffect(() => {
-        localStorage.setItem('questionVisibility', JSON.stringify(visibilityMap));
-    }, [visibilityMap]);
 
     return (
         <QuestionsContext.Provider
@@ -97,8 +78,6 @@ export const QuestionsProvider = ({ children }) => {
                 updateQuestion,
                 deleteQuestion,
                 deleteQuestions,
-                visibilityMap,
-                setQuestionVisibility,
                 fetchCategories,
             }}
         >

@@ -226,12 +226,18 @@ const fetchCategories = async (source) => {
 
 const decodeText = (value) => decode(String(value ?? ""));
 
+const normalizeDifficulty = (value) => {
+  const difficulty = String(value || "").toLowerCase();
+  return ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "unknown";
+};
+
 const normalizeQuestion = (question, sourceName) => {
   if (sourceName === "opentdb") {
     return {
       id: randomUUID(),
       question: decodeText(question.question),
       type: question.type === "boolean" ? "boolean" : "multiple",
+      difficulty: normalizeDifficulty(question.difficulty),
       answer: decodeText(question.correct_answer),
       options: [
         ...(question.incorrect_answers || []),
@@ -247,6 +253,7 @@ const normalizeQuestion = (question, sourceName) => {
     type: ["boolean", "true_false", "true-false"].includes(String(question.type || "").toLowerCase())
       ? "boolean"
       : "multiple",
+    difficulty: normalizeDifficulty(question.difficulty),
     answer: decodeText(answer),
     options: [
       ...(question.incorrectAnswers || []),
