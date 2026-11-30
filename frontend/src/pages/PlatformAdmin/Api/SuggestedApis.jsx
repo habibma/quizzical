@@ -1,4 +1,4 @@
-import Button from "../../../components/ui/Button/Button";
+import ActionButton from "../../../components/ui/ActionButton/ActionButton";
 
 const getButtonLabel = (api) => {
     if (api.adaptor === "opentdb") return "Add OpenTDB API";
@@ -14,11 +14,12 @@ const SuggestedApis = ({ apis, onAddApi }) => (
         </div>
         <div className="api-actions__buttons">
             {apis.map(api => (
-                <Button
+                <ActionButton
                     key={api.adaptor}
+                    action="add"
                     className="btn-primary"
                     size="lg"
-                    text={getButtonLabel(api)}
+                    label={getButtonLabel(api)}
                     onClick={() => onAddApi(api)}
                 />
             ))}

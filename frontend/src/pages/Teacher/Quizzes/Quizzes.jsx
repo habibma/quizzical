@@ -9,6 +9,7 @@ import QuizModal from './QuizModal'
 import ConfirmDialog from '../../../components/ui/ConfirmDialog/ConfirmDialog'
 import Modal from '../../../components/ui/Modal'
 import Button from '../../../components/ui/Button/Button'
+import ActionButton from '../../../components/ui/ActionButton/ActionButton'
 import AdminPageHeader from '../../../components/ui/AdminPageHeader/AdminPageHeader'
 import PageState from '../../../components/ui/PageState/PageState'
 import SearchInput from '../../../components/ui/SearchInput/SearchInput'
@@ -295,10 +296,8 @@ const Quizzes = () => {
         description="Manage your quizzes here."
         actions={
           <>
-            <Button className='btn btn-primary quizzes-add' onClick={handleOpenCreateModal}>
-              Add quiz
-            </Button>
-            <Button className='btn btn-secondary quizzes-add-sample' onClick={handleAddSampleQuiz} text='Add sample quiz' />
+            <ActionButton action="add" className='btn-primary quizzes-add' onClick={handleOpenCreateModal} label="Add quiz" />
+            <ActionButton action="add" className='btn-secondary quizzes-add-sample' onClick={handleAddSampleQuiz} label='Add sample quiz' />
           </>
         }
         classNames={{
@@ -356,6 +355,7 @@ const Quizzes = () => {
               title="No quizzes yet"
               message="Create your first quiz to start building assessments."
               headingLevel="h2"
+              action="add"
               actionLabel="Add quiz"
               onAction={handleOpenCreateModal}
             />

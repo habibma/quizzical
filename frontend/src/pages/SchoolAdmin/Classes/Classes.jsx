@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import Button from '../../../components/ui/Button/Button';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 import { useClasses } from '../../../context/SchoolAdmin/ClassesContext';
 import ClassItem from './ClassItem';
 import ClassModal from './ClassModal';
@@ -153,9 +153,10 @@ const Classes = () => {
         title="Classes"
         description="Manage school sections, grade levels, and class assignments."
         actions={
-          <Button
+          <ActionButton
+            action="add"
             className="btn-primary classes-actions--add"
-            text="Add Class"
+            label="Add Class"
             onClick={() => handleOpenModal()}
           />
         }

@@ -1,4 +1,5 @@
 import Button from '../Button/Button';
+import ActionButton from '../ActionButton/ActionButton';
 import './PageState.css';
 
 const PageState = ({
@@ -8,6 +9,7 @@ const PageState = ({
   className,
   headingLevel: Heading = 'h3',
   actionLabel,
+  action,
   onAction,
   role,
 }) => (
@@ -22,7 +24,9 @@ const PageState = ({
   >
     {title && <Heading>{title}</Heading>}
     {message && <p>{message}</p>}
-    {onAction && <Button onClick={onAction} text={actionLabel || 'Retry'} />}
+    {onAction && (action
+      ? <ActionButton action={action} onClick={onAction} label={actionLabel || 'Retry'} />
+      : <Button onClick={onAction} text={actionLabel || 'Retry'} />)}
   </div>
 );
 

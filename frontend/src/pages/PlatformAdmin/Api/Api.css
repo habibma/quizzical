@@ -172,7 +172,7 @@
     gap: 0.75rem;
 }
 
-.api-table--actions .action-btn {
+.api-table--actions .action-btn.action-button--icon:not(.action-button--edit):not(.action-button--delete) {
     width: 36px;
     min-width: 36px;
     height: 36px;
@@ -195,15 +195,6 @@
         color: var(--card-text-primary-color);
     }
 
-    &.btn-danger {
-        background-color: rgba(239, 68, 68, 0.08);
-        color: var(--danger-color);
-
-        &:hover {
-            background-color: rgba(239, 68, 68, 0.16);
-            color: var(--card-text-primary-color);
-        }
-    }
 }
 
 .api-endpoints-list {
@@ -327,8 +318,12 @@
         width: 100%;
     }
 
-    .api-actions__buttons .btn {
+    .api-actions__buttons .btn:not(.action-button--icon) {
         flex: 1 1 100%;
+    }
+
+    .api-actions__buttons .action-button--icon {
+        flex: 0 0 36px;
     }
 }
 
@@ -539,8 +534,12 @@
     }
 
     .api-form-actions button,
-    .endpoint-actions button,
-    .api-endpoint-actions button {
+    .endpoint-actions button:not(.action-button--icon),
+    .api-endpoint-actions button:not(.action-button--icon) {
         flex: 1;
+    }
+
+    .api-endpoint-actions .action-button--icon {
+        flex: 0 0 36px;
     }
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useCategories } from '../../../context/Admin/CategoryContext.jsx'
 import { useApi } from '../../../context/Admin/ApiContext.jsx'
 import Button from '../../../components/ui/Button/Button'
+import ActionButton from '../../../components/ui/ActionButton/ActionButton'
 import ConfirmDialog from '../../../components/ui/ConfirmDialog/ConfirmDialog'
 import AdminPageHeader from '../../../components/ui/AdminPageHeader/AdminPageHeader'
 import CategoriesModal from './CategoriesModal'
@@ -241,7 +242,7 @@ const Categories = () => {
                   </label>
                 </td>
                 <td>
-                  <Button className="btn btn-primary" text="Edit" onClick={() => openModal(category)} />
+                  <ActionButton action="edit" className="btn-primary" label="Edit" aria-label={`Edit ${category.displayName}`} onClick={() => openModal(category)} />
                 </td>
               </tr>
             ))}

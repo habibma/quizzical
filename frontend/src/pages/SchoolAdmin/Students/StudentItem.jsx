@@ -1,4 +1,4 @@
-import Button from '../../../components/ui/Button/Button';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 
 import { useNavigate } from 'react-router-dom';
 
@@ -72,19 +72,21 @@ const StudentItem = ({
             </div>
 
             <div className="student-item__actions" onClick={(event) => event.stopPropagation()}>
-                <Button
+                <ActionButton
+                    action="edit"
                     className="student-item--edit"
                     onClick={() => onEdit && onEdit()}
+                    label="Edit"
                     aria-label={`Edit ${name}`}
                     title={`Edit ${name}`}
-                    text="Edit"
                 />
-                <Button
+                <ActionButton
+                    action="remove"
                     className="student-item--remove"
                     onClick={() => onRemove && onRemove()}
+                    label="Remove"
                     aria-label={`Remove ${name}`}
                     title={`Remove ${name}`}
-                    text="×"
                 />
             </div>
         </article>

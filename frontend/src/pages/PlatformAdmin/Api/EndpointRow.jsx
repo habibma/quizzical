@@ -1,6 +1,7 @@
 
 import Input from "../../../components/ui/Input";
 import Button from "../../../components/ui/Button/Button";
+import ActionButton from "../../../components/ui/ActionButton/ActionButton";
 import InfoTooltip from "../../../components/ui/InfoTooltip/InfoTooltip";
 
 const QUESTION_MAPPING_FIELDS = [
@@ -139,10 +140,11 @@ const EndpointRow = ({
                     onClick={() => onConnect(endpoint)}
                 />
 
-                <Button
+                <ActionButton
+                    action="remove"
                     type="button"
                     className="btn-danger remove-endpoint"
-                    text="Remove"
+                    label="Remove"
                     size="sm"
                     onClick={() => onRemove(index)}
                 />

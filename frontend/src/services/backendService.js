@@ -104,3 +104,6 @@ export const getSchool = (schoolId) => request(`/api/schools/${schoolId}`);
 export const createSchool = (schoolData) => request('/api/schools', jsonOptions('POST', schoolData));
 export const updateSchool = (schoolId, schoolData) => request(`/api/schools/${schoolId}`, jsonOptions('PUT', schoolData));
 export const deleteSchool = (schoolId) => request(`/api/schools/${schoolId}`, { method: 'DELETE' });
+
+export const getPlatformSettings = () => request('/api/platform-settings');
+export const updatePlatformSettings = (settings) => request('/api/platform-settings', jsonOptions('PUT', settings));

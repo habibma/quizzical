@@ -1,6 +1,4 @@
-import Button from "../../../components/ui/Button/Button";
-import EditIcon from "../../../assets/icons/EditIcon";
-import DeleteIcon from "../../../assets/icons/DeleteIcon";
+import ActionButton from "../../../components/ui/ActionButton/ActionButton";
 
 const ApiRow = ({ api, healthStatus, onEdit, onDelete }) => (
     <tr>
@@ -31,24 +29,24 @@ const ApiRow = ({ api, healthStatus, onEdit, onDelete }) => (
             </ul>
         </td>
         <td className="api-table--actions">
-            <Button
+            <ActionButton
+                action="edit"
+                label="Edit"
+                aria-label={`Edit ${api.name}`}
                 type="button"
                 className="btn-secondary action-btn"
                 onClick={onEdit}
-                title={`Edit ${api.name}`}
-                aria-label={`Edit ${api.name}`}
             >
-                <EditIcon />
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
+                action="delete"
+                label="Delete"
+                aria-label={`Delete ${api.name}`}
                 type="button"
                 className="btn-danger action-btn"
                 onClick={onDelete}
-                title={`Delete ${api.name}`}
-                aria-label={`Delete ${api.name}`}
             >
-                <DeleteIcon />
-            </Button>
+            </ActionButton>
         </td>
     </tr>
 );

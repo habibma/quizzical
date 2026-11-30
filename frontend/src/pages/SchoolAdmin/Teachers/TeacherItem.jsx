@@ -1,4 +1,4 @@
-import Button from '../../../components/ui/Button/Button';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 
 const TeacherItem = ({ teacher, onView, onEdit, onRemove }) => {
     const initials = teacher.name?.charAt(0).toUpperCase() || '?';
@@ -41,20 +41,26 @@ const TeacherItem = ({ teacher, onView, onEdit, onRemove }) => {
             </div>
 
             <div className="teacher-item__actions">
-                <Button
+                <ActionButton
+                    action="view"
                     className="teacher-item__view"
                     onClick={() => onView && onView(teacher)}
-                    text="View"
+                    label="View"
+                    aria-label={`View ${teacher.name}`}
                 />
-                <Button
+                <ActionButton
+                    action="edit"
                     className="teacher-item__edit"
                     onClick={() => onEdit && onEdit(teacher)}
-                    text="Edit"
+                    label="Edit"
+                    aria-label={`Edit ${teacher.name}`}
                 />
-                <Button
+                <ActionButton
+                    action="remove"
                     className="teacher-item__remove"
                     onClick={() => onRemove && onRemove(teacher)}
-                    text="Remove"
+                    label="Remove"
+                    aria-label={`Remove ${teacher.name}`}
                 />
             </div>
         </div>

@@ -3,6 +3,7 @@ import { useStudents } from '../../../context/SchoolAdmin/StudentsContext';
 import { useClasses } from '../../../context/SchoolAdmin/ClassesContext';
 
 import Button from '../../../components/ui/Button/Button';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog/ConfirmDialog';
 import AdminPageHeader from '../../../components/ui/AdminPageHeader/AdminPageHeader';
 import PageState from '../../../components/ui/PageState/PageState';
@@ -169,9 +170,10 @@ const SchoolStudents = () => {
                 title="Students"
                 description="Manage and view all the students in your school."
                 actions={
-                    <Button
+                    <ActionButton
+                        action="add"
                         className="btn-primary students-actions--add"
-                        text="Add Student"
+                        label="Add Student"
                         onClick={() => handleOpenModal()}
                     />
                 }

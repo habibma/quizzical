@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Modal from "../../../components/ui/Modal";
 import Input from "../../../components/ui/Input";
 import Button from "../../../components/ui/Button/Button";
+import ActionButton from "../../../components/ui/ActionButton/ActionButton";
 import EndpointRow from "./EndpointRow";
 
 import "./Api.css";
@@ -423,24 +424,27 @@ const ApiModal = ({
                     ))}
 
                     <div className="api-endpoint-actions">
-                        <Button
+                        <ActionButton
+                            action="add"
                             type="button"
                             className="btn-primary"
-                            text="Add Category Endpoint"
+                            label="Add Category Endpoint"
                             onClick={() => addEndpoint("categories")}
                         />
 
-                        <Button
+                        <ActionButton
+                            action="add"
                             type="button"
                             className="btn-primary"
-                            text="Add Question Endpoint"
+                            label="Add Question Endpoint"
                             onClick={() => addEndpoint("questions")}
                         />
 
-                        <Button
+                        <ActionButton
+                            action="add"
                             type="button"
                             className="btn-secondary"
-                            text="Add Other Endpoint"
+                            label="Add Other Endpoint"
                             onClick={() => addEndpoint("other")}
                         />
                     </div>

@@ -8,6 +8,7 @@ const classRoutes = require("./routes/classesRoutes");
 const teacherRoutes = require("./routes/teachersRoutes");
 const userRoutes = require("./routes/usersRoutes");
 const schoolRoutes = require("./routes/schoolsRoutes");
+const platformSettingsRoutes = require("./routes/platformSettingsRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,6 +30,8 @@ app.use("/api/users", userRoutes);
 
 // Use the school routes for any requests to /api/schools
 app.use("/api/schools", schoolRoutes);
+
+app.use("/api/platform-settings", platformSettingsRoutes);
 
 pool.query("SELECT 1")
   .then(() => console.log("Connected to PostgreSQL"))

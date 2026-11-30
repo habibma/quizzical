@@ -1,4 +1,5 @@
 import Button from '../../../components/ui/Button/Button';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 
 
 const QuizCard = ({ quiz, onEdit, onDelete, onDuplicate, onPublish, onArchive, onPreview }) => {
@@ -22,12 +23,12 @@ const QuizCard = ({ quiz, onEdit, onDelete, onDuplicate, onPublish, onArchive, o
 				<p className='quiz-card--updated'>Updated {quiz.updatedAt || 'not yet'}</p>
 			</section>
 			<div className='quiz-card-actions'>
-				<Button className='btn-primary' onClick={() => onEdit(quiz)} text="Edit" />
-				<Button className='btn-secondary' onClick={() => onPreview(quiz)} text="Preview" />
+				<ActionButton action="edit" className='btn-primary' onClick={() => onEdit(quiz)} label="Edit" aria-label={`Edit ${quiz.general.title || 'quiz'}`} />
+				<ActionButton action="view" className='btn-secondary' onClick={() => onPreview(quiz)} label="Preview" aria-label={`Preview ${quiz.general.title || 'quiz'}`} />
 				<div className='quiz-card-actions__secondary'>
-					<Button className='btn-secondary' onClick={() => onDuplicate(quiz.id)} text="Duplicate" />
+					<ActionButton action="duplicate" className='btn-secondary' onClick={() => onDuplicate(quiz.id)} label="Duplicate" aria-label={`Duplicate ${quiz.general.title || 'quiz'}`} />
 					{status === 'published' ? <Button className='btn-warning' onClick={() => onArchive(quiz.id)} text="Archive" /> : status !== 'archived' ? <Button className='btn-success' onClick={() => onPublish(quiz.id)} text="Publish" /> : null}
-					<Button className='btn-danger' onClick={() => onDelete(quiz.id)} text="Delete" />
+					<ActionButton action="delete" className='btn-danger' onClick={() => onDelete(quiz.id)} label="Delete" aria-label={`Delete ${quiz.general.title || 'quiz'}`} />
 				</div>
 			</div>
 		</article>

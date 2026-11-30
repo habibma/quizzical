@@ -12,7 +12,7 @@ import { useQuestions } from '../../../context/Admin/QuestionsContext';
 import { useRepo } from '../../../context/Admin/ReposContext';
 import { useApi } from '../../../context/Admin/ApiContext';
 
-import Button from '../../../components/ui/Button/Button';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog/ConfirmDialog';
 import Pagination from '../../../components/ui/Pagination/Pagination';
 import AdminPageHeader from '../../../components/ui/AdminPageHeader/AdminPageHeader';
@@ -260,7 +260,7 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
         eyebrow="Platform Admin"
         title={heading}
         description={isTeacherView ? 'Create, organize, and maintain questions for your quizzes.' : 'Review questions provided by connected APIs.'}
-        actions={isTeacherView && <Button className='btn-primary' text="Add Question" onClick={handleAddQuestion} />}
+        actions={isTeacherView && <ActionButton action="add" className='btn-primary' label="Add Question" onClick={handleAddQuestion} />}
         classNames={{
           root: 'questions-header',
           eyebrow: 'questions-eyebrow',
@@ -290,7 +290,7 @@ const Questions = ({ mode = 'sources', pageTitle }) => {
         {isTeacherView && selectedCustomIds.length > 0 && (
           <div className="question-bulk-actions">
             <span>{selectedCustomIds.length} selected</span>
-            <Button className="btn-danger" text="Delete selected" onClick={handleDeleteSelected} />
+            <ActionButton action="delete" className="btn-danger" label="Delete selected" onClick={handleDeleteSelected} />
           </div>
         )}
         <div className='questions-list'>

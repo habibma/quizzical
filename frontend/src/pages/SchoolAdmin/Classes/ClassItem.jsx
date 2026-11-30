@@ -1,4 +1,5 @@
 import React from 'react';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 
 const ClassItem = ({ classItem, onEdit, onDelete }) => {
   if (!classItem) return null;
@@ -30,20 +31,20 @@ const ClassItem = ({ classItem, onEdit, onDelete }) => {
       </div>
 
       <div className="class-card__actions">
-        <button
+        <ActionButton
+          action="edit"
+          label="Edit"
           type="button"
-          className="class-card__action class-card__action--edit"
+          className="btn-action"
           onClick={() => onEdit && onEdit(classItem)}
-        >
-          Edit
-        </button>
-        <button
+        />
+        <ActionButton
+          action="delete"
+          label="Delete"
           type="button"
-          className="class-card__action class-card__action--delete"
+          className="btn-action"
           onClick={() => onDelete && onDelete(classItem.id)}
-        >
-          Delete
-        </button>
+        />
       </div>
     </article>
   );

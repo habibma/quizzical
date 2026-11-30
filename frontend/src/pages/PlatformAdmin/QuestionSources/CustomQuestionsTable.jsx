@@ -1,6 +1,4 @@
-import Button from '../../../components/ui/Button/Button';
-import EditIcon from '../../../assets/icons/EditIcon';
-import DeleteIcon from '../../../assets/icons/DeleteIcon';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 
 const CustomQuestionsTable = ({ customQuestions, onEdit, onDelete, selectedIds, onSelect }) => {
   const allSelected = customQuestions.length > 0 && customQuestions.every((question) => selectedIds.includes(String(question.id)));
@@ -41,8 +39,8 @@ const CustomQuestionsTable = ({ customQuestions, onEdit, onDelete, selectedIds, 
               <td className="question-text" title={question.question}>{question.question}</td>
               <td>{question.type === 'boolean' ? 'True / False' : 'Multiple Choice'}</td>
               <td className='actions'>
-                <Button className='btn-secondary action-btn' text={<EditIcon />} onClick={() => onEdit(question)} title="Edit question" aria-label="Edit question" />
-                <Button className='btn-danger action-btn' text={<DeleteIcon />} onClick={() => onDelete(question)} title="Delete question" aria-label="Delete question" />
+                <ActionButton action="edit" className='btn-secondary action-btn' label="Edit" aria-label="Edit question" onClick={() => onEdit(question)} />
+                <ActionButton action="delete" className='btn-danger action-btn' label="Delete" aria-label="Delete question" onClick={() => onDelete(question)} />
               </td>
             </tr>
           ))

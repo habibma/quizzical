@@ -1,6 +1,7 @@
 import StudentIcon from '../../../assets/icons/StudentIcon';
 import TeacherIcon from '../../../assets/icons/TeacherIcon';
 import ClassroomIcon from '../../../assets/icons/ClassroomIcon';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 import { formatActivityDate } from './activityUtils';
 
 const ActivityIcon = ({ type }) => {
@@ -36,7 +37,7 @@ const ActivityTable = ({ activities, onViewDetails }) => (
                         <td>{activity.target || '—'}</td>
                         <td>{activity.actor}</td>
                         <td><time dateTime={activity.createdAt || undefined}>{formatActivityDate(activity.createdAt)}</time></td>
-                        <td><button className="activity-log-details" type="button" onClick={() => onViewDetails(activity)}>Details</button></td>
+                        <td><ActionButton action="view" className="activity-log-details" label="Details" aria-label={`View details for ${activity.name}`} type="button" onClick={() => onViewDetails(activity)} /></td>
                     </tr>
                 ))}
             </tbody>

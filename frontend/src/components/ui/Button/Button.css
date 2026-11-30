@@ -33,6 +33,117 @@
     transform: none;
 }
 
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-success,
+.btn-warning {
+    border: none;
+    padding: 10px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.btn-primary {
+    background-color: var(--primary-color);
+    color: var(--text-color);
+}
+
+.btn-secondary {
+    background-color: var(--secondary-color);
+    color: #000;
+}
+
+.btn-danger {
+    background-color: var(--danger-color);
+    color: #fff;
+}
+
+.btn-success {
+    background-color: var(--success-color);
+    color: #fff;
+}
+
+.btn-warning {
+    background-color: var(--warning-color);
+    color: #fff;
+}
+
+.btn-primary:hover,
+.btn-secondary:hover,
+.btn-danger:hover,
+.btn-success:hover,
+.btn-warning:hover {
+    opacity: 0.8;
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-danger:disabled,
+.btn-success:disabled,
+.btn-warning:disabled {
+    background-color: var(--disabled-color);
+    cursor: not-allowed;
+}
+
+.btn-primary:focus,
+.btn-secondary:focus,
+.btn-danger:focus,
+.btn-success:focus,
+.btn-warning:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.5);
+}
+
+.btn.btn-action {
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 0.6rem 0.9rem;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.btn.btn-action:hover:not(:disabled) {
+    opacity: 0.92;
+    transform: translateY(-1px);
+}
+
+.btn.action-button--icon {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 8px;
+}
+
+.action-button--icon svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+}
+
+.btn.action-button--edit {
+    background: rgba(99, 102, 241, 0.12);
+    color: var(--primary-color);
+}
+
+.btn.action-button--edit:hover:not(:disabled) {
+    background: rgba(99, 102, 241, 0.18);
+    opacity: 1;
+}
+
+.btn.action-button--delete {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--danger-color);
+}
+
+.btn.action-button--delete:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.16);
+    opacity: 1;
+}
+
 .btn-sm {
     min-height: 36px;
     padding: 0 12px;

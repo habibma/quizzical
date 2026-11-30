@@ -203,7 +203,7 @@ docker compose logs -f backend db
 
 ## Database management
 
-For a new PostgreSQL data volume, Docker Compose runs `database/init.sql` to create the schema, then `database/seed.sql` to add the sample school. PostgreSQL only runs these initialization scripts when the data volume is empty; restarting or rebuilding containers does not apply them to an existing volume.
+For a new PostgreSQL data volume, Docker Compose runs `database/init.sql` to create the schema, `database/seed.sql` to add the sample school, and `database/migrations/001_platform_action_button_style.sql` to add the shared action-button preference. PostgreSQL only runs these initialization scripts when the data volume is empty; restarting or rebuilding containers does not apply them to an existing volume.
 
 For an existing volume that does not yet have the schema, apply it manually:
 
@@ -215,6 +215,12 @@ Then add the sample school if needed:
 
 ```bash
 docker compose exec -T db psql -U postgres -d quizzical < database/seed.sql
+```
+
+Apply new migrations to an existing volume manually:
+
+```bash
+docker compose exec -T db sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/migrations/001_platform_action_button_style.sql
 ```
 
 To access PostgreSQL:
@@ -244,6 +250,7 @@ The school administration endpoints include:
 | `/api/students` | List, create, update, delete |
 | `/api/teachers` | List, create, update, delete |
 | `/api/classes` | List, create, update, delete |
+| `/api/platform-settings` | Read and update global platform preferences |
 
 The backend uses Express and connects to PostgreSQL through a connection pool.
 
@@ -295,6 +302,7 @@ npm run preview
 ## Current limitations
 
 - Authentication and server-side authorization are not implemented.
+- The platform settings endpoint follows this unauthenticated API model; any client that can reach it can change global preferences.
 - Several platform and teacher datasets still use browser `localStorage`.
 - The student panel does not yet support starting assigned teacher quizzes.
 - Production deployment and production database configuration require additional setup.

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import Button from '../../../components/ui/Button/Button';
+import ActionButton from '../../../components/ui/ActionButton/ActionButton';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog/ConfirmDialog';
 import AdminPageHeader from '../../../components/ui/AdminPageHeader/AdminPageHeader';
 import PageState from '../../../components/ui/PageState/PageState';
@@ -105,7 +105,7 @@ const Teachers = () => {
                 eyebrow="School Admin"
                 title="Teachers"
                 description="Manage and review all teachers assigned to the school."
-                actions={<Button className="btn-primary" text="Add Teacher" onClick={() => openModal()} />}
+                actions={<ActionButton action="add" className="btn-primary" label="Add Teacher" onClick={() => openModal()} />}
                 classNames={{
                     root: 'teachers-header',
                     content: 'teachers-header__content',

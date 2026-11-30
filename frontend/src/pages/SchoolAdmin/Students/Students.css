@@ -200,23 +200,26 @@
 }
 
 .student-item--remove {
-    width: 36px;
-    height: 36px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border: none;
-    background: rgba(242, 78, 30, 0.08);
-    color: var(--danger-color);
     border-radius: 999px;
-    font-size: 1.5rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 0.78rem;
+    font-weight: 700;
     line-height: 1;
     cursor: pointer;
     transition: background 0.2s ease, transform 0.2s ease;
 }
 
+.student-item--remove.action-button--icon {
+    width: 36px;
+    height: 36px;
+    padding: 8px;
+}
+
 .student-item--remove:hover {
-    background: rgba(242, 78, 30, 0.15);
     transform: scale(1.04);
 }
 

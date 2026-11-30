@@ -11,11 +11,23 @@ import './Settings.css'
 
 const Settings = () => {
 
-  const { settings, setSettings } = useSettings();
+  const {
+    settings,
+    setSettings,
+    actionButtonStyle,
+    actionButtonStyleLoading,
+    actionButtonStyleError,
+    saveActionButtonStyle,
+  } = useSettings();
   const [inputs, setInputs] = useState(settings);
   const [isSaved, setIsSaved] = useState(false);
+  const [actionButtonStyleInput, setActionButtonStyleInput] = useState(actionButtonStyle);
+  const [isActionButtonStyleSaved, setIsActionButtonStyleSaved] = useState(false);
+  const [isSavingActionButtonStyle, setIsSavingActionButtonStyle] = useState(false);
+  const [actionButtonStyleSaveError, setActionButtonStyleSaveError] = useState('');
 
   const isDirty = JSON.stringify(inputs) !== JSON.stringify(settings);
+  const isActionButtonStyleDirty = actionButtonStyleInput !== actionButtonStyle;
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -32,9 +44,34 @@ const Settings = () => {
     setIsSaved(true);
   }
 
+  const handleActionButtonStyleChange = (event) => {
+    setActionButtonStyleInput(event.target.value);
+    setIsActionButtonStyleSaved(false);
+    setActionButtonStyleSaveError('');
+  };
+
+  const handleSaveActionButtonStyle = async (event) => {
+    event.preventDefault();
+    setIsSavingActionButtonStyle(true);
+    setActionButtonStyleSaveError('');
+
+    try {
+      await saveActionButtonStyle(actionButtonStyleInput);
+      setIsActionButtonStyleSaved(true);
+    } catch (error) {
+      setActionButtonStyleSaveError(error.message || 'Unable to save the action button style.');
+    } finally {
+      setIsSavingActionButtonStyle(false);
+    }
+  };
+
   useEffect(() => {
     setInputs(settings);
   }, [settings]);
+
+  useEffect(() => {
+    setActionButtonStyleInput(actionButtonStyle);
+  }, [actionButtonStyle]);
 
 
   return (
@@ -98,9 +135,63 @@ const Settings = () => {
           <ul className='planned-settings'><li>Maximum quiz length</li><li>Available question sources</li><li>Global feature flags</li></ul>
         </section>
 
+        <section className='settings-panel settings-panel--active'>
+          <div className='panel-heading'>
+            <div><h2>Action button style</h2><p>Choose how record actions appear throughout the platform.</p></div>
+            <span className='panel-status'>Available</span>
+          </div>
+          <div className='settings-grid'>
+            <form onSubmit={handleSaveActionButtonStyle} className='settings-form'>
+              <div className='settings-section'>
+                <div className='section-heading'>
+                  <h3>Record actions</h3>
+                  <p>This setting applies to record list and card actions. Form controls keep their text labels.</p>
+                </div>
+                <div className='form-fields'>
+                  <Input
+                    as='select'
+                    id='actionButtonStyle'
+                    name='actionButtonStyle'
+                    label='Button appearance'
+                    value={actionButtonStyleInput}
+                    onChange={handleActionButtonStyleChange}
+                    disabled={actionButtonStyleLoading || isSavingActionButtonStyle}
+                    options={[
+                      { value: 'icon', label: 'Icon buttons' },
+                      { value: 'text', label: 'Text buttons' },
+                    ]}
+                  />
+                </div>
+                {(actionButtonStyleError || actionButtonStyleSaveError) && (
+                  <p className='settings-error' role='alert'>
+                    {actionButtonStyleSaveError || `Unable to load platform settings: ${actionButtonStyleError}`}
+                  </p>
+                )}
+              </div>
+              <div className='form-actions'>
+                <Button
+                  className='form-btn'
+                  type='submit'
+                  disabled={actionButtonStyleLoading || isSavingActionButtonStyle || !isActionButtonStyleDirty}
+                  text={isSavingActionButtonStyle ? 'Saving...' : isActionButtonStyleSaved ? 'Saved' : 'Save Changes'}
+                />
+              </div>
+            </form>
+            <aside className='settings-summary' aria-label='Current action button style'>
+              <p className='eyebrow'>Current setup</p>
+              <h3>Consistent actions</h3>
+              <p className='summary-copy'>Record actions use {actionButtonStyle} buttons across the platform.</p>
+              <dl>
+                <div><dt>Appearance</dt><dd>{actionButtonStyle}</dd></div>
+              </dl>
+              {isActionButtonStyleSaved && <p className='saved-message' role='status'>Action button style saved successfully.</p>}
+            </aside>
+          </div>
+        </section>
+
         <section className='settings-panel'>
           <div className='panel-heading'>
-            <div><h2>Appearance</h2><p>Define the platform identity and default visual experience.</p></div>
+            <div><h2>Platform appearance</h2><p>Define the platform identity and default visual experience.</p></div>
             <span className='panel-status panel-status--planned'>Planned</span>
           </div>
           <ul className='planned-settings'><li>Default theme</li><li>Platform name and logo</li><li>Global branding</li></ul>
