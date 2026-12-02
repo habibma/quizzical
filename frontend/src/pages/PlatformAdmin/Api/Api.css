@@ -145,8 +145,7 @@
     text-transform: uppercase;
 }
 
-.api-toolbar input,
-.api-toolbar select {
+.api-toolbar input {
     border: 1px solid rgba(148, 163, 184, 0.3);
     border-radius: var(--radius-sm);
     background: var(--background-color);
@@ -155,8 +154,7 @@
     font: inherit;
 }
 
-.api-toolbar input:focus,
-.api-toolbar select:focus {
+.api-toolbar input:focus {
     outline: 2px solid rgba(99, 102, 241, 0.25);
     border-color: rgba(99, 102, 241, 0.4);
 }

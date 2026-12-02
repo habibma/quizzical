@@ -18,6 +18,7 @@ const QuestionToolbar = ({
       <div className="question-search">
         <label htmlFor="question-search">Search questions</label>
         <SearchInput
+          className="filter-control"
           id="question-search"
           value={searchTerm}
           onChange={(event) => onSearchChange(event.target.value)}

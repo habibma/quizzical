@@ -72,8 +72,7 @@
     border-bottom: 1px solid color-mix(in srgb, var(--border-color) 16%, transparent);
 }
 
-.activity-log-toolbar input,
-.activity-log-toolbar select {
+.activity-log-toolbar input {
     min-height: 42px;
     padding: 0 12px;
     border: 1px solid color-mix(in srgb, var(--border-color) 38%, transparent);
@@ -99,7 +98,6 @@
 }
 
 .activity-log-toolbar input:focus,
-.activity-log-toolbar select:focus,
 .activity-log-details:focus-visible,
 .activity-log-close:focus-visible,
 .activity-log-back-link:focus-visible {

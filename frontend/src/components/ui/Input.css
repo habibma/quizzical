@@ -5,13 +5,6 @@
     color: var(--text-primary-color);
 }
 
-select {
-    width: 100%;
-    padding: 0.5rem;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-}
-
 .input-container {
     display: flex;
     flex-direction: column;
@@ -26,9 +19,17 @@ select {
 
 .input {
     padding: 0.5rem;
-    border: 1px solid #ccc;
-    border-radius: 4px;
     width: 100%;
+    height: stretch;
+}
+
+.form-control {
+    border: 1px solid color-mix(in srgb, var(--text-secondary-color) 28%, transparent);
+    border-radius: var(--radius-sm);
+    background: var(--surface-color);
+    color: var(--text-primary-color);
+    font: inherit;
+    flex: 1 1 auto;
 }
 
 input[type="radio"] {

@@ -52,7 +52,7 @@ const Input = ({ as = "input", options = [], type = "text", value, onChange, lab
   return (
     <div className="input-container">
       <label className="label" htmlFor={id}>{label}</label>
-      <input className="input" {...inputProps} />
+      <input {...inputProps} className={["input", "form-control", rest.className].filter(Boolean).join(" ")} />
       {error && <span className="input-error" id={`${id}-error`} role="alert">{error}</span>}
     </div>
   );

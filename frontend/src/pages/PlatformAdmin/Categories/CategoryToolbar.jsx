@@ -24,6 +24,7 @@ const CategoryToolbar = ({
       <div className="category-search">
         <label htmlFor="category-search">Search categories</label>
         <SearchInput
+          className="filter-control"
           id="category-search"
           value={searchTerm}
           onChange={(event) => onSearchChange(event.target.value)}

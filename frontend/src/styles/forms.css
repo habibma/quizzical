@@ -8,6 +8,31 @@
     background: rgba(15, 23, 42, 0.02);
 }
 
+select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid color-mix(in srgb, var(--text-secondary-color) 30%, transparent);
+    border-radius: var(--radius-sm);
+    background: var(--background-color);
+    color: var(--text-primary-color);
+    font: inherit;
+}
+
+select:not([multiple]) {
+    height: 42px;
+}
+
+select:not([multiple]):focus {
+    outline: 2px solid color-mix(in srgb, var(--primary-color) 35%, transparent);
+    outline-offset: 2px;
+    border-color: var(--primary-color);
+}
+
+input.filter-control {
+    height: 42px;
+}
+
 .form-fieldset legend {
     padding: 0 0.35rem;
     font-size: 0.75rem;

@@ -178,14 +178,8 @@
   font-size: 0.88rem;
 }
 
-.quiz-settings .input,
-.quiz-settings select {
+.quiz-settings input.form-control {
   min-height: 46px;
-  border: 1px solid color-mix(in srgb, var(--text-secondary-color) 28%, transparent);
-  border-radius: var(--radius-sm);
-  background: var(--surface-color);
-  color: var(--text-primary-color);
-  font: inherit;
 }
 
 .quiz-action {
