@@ -1,0 +1,114 @@
+.student-quiz-take {
+    display: flex;
+    width: min(1000px, 100%);
+    margin: 0 auto;
+    padding: 24px;
+    flex-direction: column;
+    gap: 20px;
+    color: var(--text-primary-color);
+}
+
+.student-quiz-take__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.student-quiz-take__header h1,
+.student-quiz-take__header p {
+    margin: 0;
+}
+
+.student-quiz-take__header h1 {
+    font-size: clamp(1.5rem, 4vw, 2rem);
+}
+
+.student-quiz-take__description {
+    margin-top: 8px;
+    color: var(--text-secondary-color);
+}
+
+.student-quiz-take__eyebrow {
+    margin-bottom: 6px !important;
+    color: var(--primary-color);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.student-quiz-take__progress {
+    display: flex;
+    width: min(300px, 42%);
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text-secondary-color);
+    font-size: 0.85rem;
+}
+
+.student-quiz-take__progress strong {
+    color: var(--text-primary-color);
+}
+
+.student-quiz-take__progress progress {
+    width: 100%;
+}
+
+.student-quiz-take__actions {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.student-quiz-result,
+.student-quiz-take__state {
+    display: flex;
+    align-items: center;
+    padding: 20px;
+    flex-direction: column;
+    gap: 10px;
+    border: 1px solid color-mix(in srgb, var(--text-secondary-color) 20%, transparent);
+    border-radius: var(--radius-md);
+    background: var(--surface-color);
+    text-align: center;
+}
+
+.student-quiz-result h2,
+.student-quiz-result p,
+.student-quiz-take__state h1,
+.student-quiz-take__state p {
+    margin: 0;
+}
+
+.student-quiz-result--passed {
+    border-color: color-mix(in srgb, var(--success-color) 45%, transparent);
+}
+
+.student-quiz-result--failed,
+.student-quiz-take__state--error {
+    border-color: color-mix(in srgb, var(--danger-color) 45%, transparent);
+}
+
+.student-quiz-take__state {
+    min-height: 240px;
+    justify-content: center;
+}
+
+@media (max-width: 640px) {
+    .student-quiz-take {
+        padding: 16px;
+    }
+
+    .student-quiz-take__header {
+        flex-direction: column;
+    }
+
+    .student-quiz-take__progress {
+        width: 100%;
+    }
+
+    .student-quiz-take__actions {
+        flex-direction: column;
+    }
+}

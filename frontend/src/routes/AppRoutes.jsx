@@ -40,6 +40,7 @@ import MyQuestions from '../pages/Teacher/Questions/MyQuestions.jsx'
 import StudentLayout from '../layouts/StudentLayout/StudentLayout'
 import StudentDashboard from '../pages/Student/Dashboard/Dashboard.jsx'
 import StudentQuizzes from '../pages/Student/Quizzes/Quizzes.jsx'
+import StudentQuizTake from '../pages/Student/Quizzes/StudentQuizTake.jsx'
 import StudentInsights from '../pages/Student/Insights/Insights.jsx'
 import StudentLeaderboard from '../pages/Student/Leaderboard/Leaderboard.jsx'
 // context providers
@@ -110,9 +111,14 @@ function AppRoutes({ theme, toggleTheme }) {
                     </QuestionsProvider>
                 } />
             </Route>
-            <Route path="/student" element={<StudentLayout theme={theme} toggleTheme={toggleTheme} />} >
+            <Route path="/student" element={
+                <QuestionsProvider>
+                    <StudentLayout theme={theme} toggleTheme={toggleTheme} />
+                </QuestionsProvider>
+            } >
                 <Route index element={<StudentDashboard />} />
                 <Route path="quizzes" element={<StudentQuizzes />} />
+                <Route path="quizzes/:quizId" element={<StudentQuizTake />} />
                 <Route path="insights" element={<StudentInsights />} />
                 <Route path="leaderboard" element={<StudentLeaderboard />} />
             </Route>

@@ -1,22 +1,24 @@
 
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuiz } from '../../../context/Admin/QuizContext.jsx'
+import Button from '../../../components/ui/Button/Button'
+import { isStudentQuizAvailable } from './quizAttemptUtils.js'
 
 import './Quizzes.css'
 
 const StudentQuizzes = () => {
     const { quizzes } = useQuiz()
+    const navigate = useNavigate()
     const [searchTerm, setSearchTerm] = useState('')
 
     const availableQuizzes = useMemo(() => {
         const query = searchTerm.trim().toLowerCase()
 
         return quizzes.filter(quiz => {
-            const status = quiz.access?.status ?? (quiz.isPublished ? 'published' : 'draft')
-            const visibility = quiz.access?.visibility ?? 'class'
             const text = `${quiz.general?.title ?? ''} ${quiz.general?.description ?? ''}`.toLowerCase()
 
-            return status === 'published' && visibility !== 'private' && (!query || text.includes(query))
+            return isStudentQuizAvailable(quiz) && (!query || text.includes(query))
         })
     }, [quizzes, searchTerm])
 
@@ -56,8 +58,12 @@ const StudentQuizzes = () => {
                                 <div className="student-quiz-card__facts">
                                     <span>{quiz.content?.questionCount || 0} questions</span>
                                     <span>{quiz.rules?.timeLimit || 'No'} min limit</span>
-                                    <span>{quiz.rules?.attempts || 'Unlimited'} attempts</span>
                                 </div>
+                                <Button
+                                    className="btn-primary"
+                                    text="Take quiz"
+                                    onClick={() => navigate(`/student/quizzes/${encodeURIComponent(String(quiz.id))}`)}
+                                />
                             </div>
                         </article>
                     ))}

@@ -130,12 +130,6 @@
     flex: 1;
 }
 
-.question-modal-help {
-    margin: 0;
-    color: var(--text-secondary-color);
-    font-size: 0.9rem;
-}
-
 .question-validation-error {
     text-align: left;
     margin: 0;

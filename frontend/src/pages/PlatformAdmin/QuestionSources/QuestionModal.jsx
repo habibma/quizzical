@@ -13,6 +13,31 @@ const INITIAL_QUESTION_DATA = {
     correctOption: null,
 };
 
+const getQuestionData = (question) => {
+    const options = question.type === 'boolean'
+        ? ['True', 'False']
+        : question.options ?? INITIAL_QUESTION_DATA.options;
+    const hasCorrectOption = question.correctOption !== null
+        && question.correctOption !== undefined
+        && question.correctOption !== '';
+    const selectedAnswer = hasCorrectOption
+        ? question.correctOption
+        : options.findIndex(option => option === question.answer);
+    const parsedOption = Number(selectedAnswer);
+    const correctOption = Number.isInteger(parsedOption)
+        && parsedOption >= 0
+        && parsedOption < options.length
+        ? parsedOption
+        : null;
+
+    return {
+        ...INITIAL_QUESTION_DATA,
+        ...question,
+        options,
+        correctOption,
+    };
+};
+
 const QuestionModal = ({ handleSaveQuestion, isOpen, onClose, isEditing, question }) => {
 
     const [questionData, setQuestionData] = useState(INITIAL_QUESTION_DATA);
@@ -43,16 +68,21 @@ const QuestionModal = ({ handleSaveQuestion, isOpen, onClose, isEditing, questio
     }
 
     const toggleQuestionType = (e) => {
+        const type = e.target.value;
         setQuestionData(prevData => ({
             ...prevData,
-            type: e.target.value
+            type,
+            options: type === 'boolean' ? ['True', 'False'] : ['', '', '', ''],
+            correctOption: null,
         }));
     }
 
     const handleSubmit = (e) => {
         e.preventDefault();
         const questionText = questionData.question.trim();
-        const options = questionData.options.map((option) => option.trim());
+        const options = questionData.type === 'boolean'
+            ? ['True', 'False']
+            : questionData.options.map((option) => option.trim());
 
         if (!questionText) {
             setValidationError('Enter the question text.');
@@ -61,6 +91,10 @@ const QuestionModal = ({ handleSaveQuestion, isOpen, onClose, isEditing, questio
 
         if (questionData.type === 'multiple' && (options.some((option) => !option) || questionData.correctOption === null)) {
             setValidationError('Complete every answer option and select the correct answer.');
+            return;
+        }
+        if (questionData.type === 'boolean' && questionData.correctOption === null) {
+            setValidationError('Select the correct answer.');
             return;
         }
 
@@ -78,7 +112,7 @@ const QuestionModal = ({ handleSaveQuestion, isOpen, onClose, isEditing, questio
 
     useEffect(() => {
         if (isEditing && question) {
-            setQuestionData(question);
+            setQuestionData(getQuestionData(question));
         }
         else {
             setQuestionData(INITIAL_QUESTION_DATA);
@@ -156,7 +190,21 @@ const QuestionModal = ({ handleSaveQuestion, isOpen, onClose, isEditing, questio
                         </div>
                     </fieldset>
                     ) : (
-                        <p className="question-modal-help">True-False questions use the standard True and False answers.</p>
+                        <fieldset className='question-modal-radio-group'>
+                            <legend>Correct answer</legend>
+                            {['True', 'False'].map((option, index) => (
+                                <Input
+                                    key={option}
+                                    type="radio"
+                                    id={`correct-option-${index}`}
+                                    name="correctOption"
+                                    label={option}
+                                    radioValue={index}
+                                    value={questionData.correctOption}
+                                    onChange={() => handleCorrectOptionChange(index)}
+                                />
+                            ))}
+                        </fieldset>
                     )}
                     {validationError && <p className="question-validation-error" role="alert">{validationError}</p>}
                     <div className="question-modal-actions">
