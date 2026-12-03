@@ -97,7 +97,7 @@ Quizzical/
 │   ├── Dockerfile
 │   └── package.json
 ├── database/
-│   ├── init.sql
+│   ├── migrations/
 │   └── seed.sql
 ├── frontend/
 │   ├── src/
@@ -119,10 +119,10 @@ Quizzical/
 
 The application currently uses two persistence approaches:
 
-- PostgreSQL stores schools, users, user roles, teachers, students, classes, and their relationships.
-- Browser `localStorage` stores prototype datasets such as quizzes, categories, APIs, repositories, questions, and settings.
+- PostgreSQL stores school and user data, platform settings, API sources, and categories.
+- Browser `localStorage` stores prototype datasets such as quizzes, repositories, questions, and quiz builder settings.
 
-The database schema is maintained in `database/init.sql`. Initial development data is maintained separately in `database/seed.sql`.
+The database schema is maintained in `database/migrations/` and is applied by the backend at startup. Initial development data is maintained in `database/seed.sql`.
 
 The backend connects to PostgreSQL using environment variables. The database hostname is `db` inside the Docker network.
 
@@ -203,26 +203,7 @@ docker compose logs -f backend db
 
 ## Database management
 
-For a new PostgreSQL data volume, Docker Compose runs `database/init.sql` to create the schema, `database/seed.sql` to add the sample school, and the migrations in `database/migrations/` to add platform settings, API sources, categories, and quiz presentation settings. PostgreSQL only runs these initialization scripts when the data volume is empty; restarting or rebuilding containers does not apply them to an existing volume.
-
-For an existing volume that does not yet have the schema, apply it manually:
-
-```bash
-docker compose exec -T db psql -U postgres -d quizzical < database/init.sql
-```
-
-Then add the sample school if needed:
-
-```bash
-docker compose exec -T db psql -U postgres -d quizzical < database/seed.sql
-```
-
-Apply new migrations to an existing volume manually:
-
-```bash
-docker compose exec -T db sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/migrations/002_api_sources_and_categories.sql
-docker compose exec -T db sh -lc 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/migrations/003_quiz_presentation_mode.sql
-```
+The backend applies each unapplied SQL file in `database/migrations/` at startup and records it in `schema_migrations`. The seed script runs after migrations and is safe to repeat. This works with both new and existing PostgreSQL volumes; existing database data is preserved.
 
 To access PostgreSQL:
 

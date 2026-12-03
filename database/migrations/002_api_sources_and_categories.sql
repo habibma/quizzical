@@ -1,3 +1,8 @@
+
+-- =========================================
+-- 002: API Sources and Categories
+-- =========================================
+
 CREATE TABLE IF NOT EXISTS api_sources (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,

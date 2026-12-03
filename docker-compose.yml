@@ -11,11 +11,6 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
-      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
-      - ./database/migrations/001_platform_action_button_style.sql:/docker-entrypoint-initdb.d/03-platform-settings.sql:ro
-      - ./database/migrations/002_api_sources_and_categories.sql:/docker-entrypoint-initdb.d/04-api-sources-and-categories.sql:ro
-      - ./database/migrations/003_quiz_presentation_mode.sql:/docker-entrypoint-initdb.d/05-quiz-presentation-mode.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
       interval: 5s
@@ -33,11 +28,13 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_PORT: 5432
       PORT: 3000
+      DATABASE_DIR: /app/database
     ports:
       - "3000:3000"
     volumes:
       - ./backend:/app
       - backend_node_modules:/app/node_modules
+      - ./database:/app/database:ro
     depends_on:
       db:
         condition: service_healthy

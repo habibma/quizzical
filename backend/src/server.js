@@ -1,7 +1,6 @@
-
 const express = require("express");
 const cors = require("cors");
-const pool = require("./db");
+const runMigrations = require("./migrate");
 
 const studentRoutes = require("./routes/studentRoutes");
 const classRoutes = require("./routes/classesRoutes");
@@ -19,21 +18,11 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(cors({ origin: "http://localhost:5173" }));
 
-// Use the student routes for any requests to /api/students
 app.use("/api/students", studentRoutes);
-
-// Use the class routes for any requests to /api/classes
 app.use("/api/classes", classRoutes);
-
-// Use the teacher routes for any requests to /api/teachers
 app.use("/api/teachers", teacherRoutes);
-
-// Use the user routes for any requests to /api/users
 app.use("/api/users", userRoutes);
-
-// Use the school routes for any requests to /api/schools
 app.use("/api/schools", schoolRoutes);
-
 app.use("/api/platform-settings", platformSettingsRoutes);
 app.use("/api/api-sources", apiSourcesRoutes);
 app.use("/api/categories", categoriesRoutes);
@@ -55,10 +44,16 @@ app.use((error, _req, res, _next) => {
   });
 });
 
-pool.query("SELECT 1")
-  .then(() => console.log("Connected to PostgreSQL"))
-  .catch((err) => console.error("Database connection failed:", err.message));
+async function startServer() {
+  try {
+    await runMigrations();
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to initialize database:", error);
+    process.exit(1);
+  }
+}
 
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Server running on port ${PORT}`);
-});
+startServer();
