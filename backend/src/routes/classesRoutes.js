@@ -1,8 +1,58 @@
 
+const authenticate = require("../middleware/authenticate");
+const authorize = require("../middleware/authorize");
+const AppError = require("../utils/AppError");
 const express = require("express");
 const db = require("../db");
 
 const router = express.Router();
+
+const isPositiveInteger = (value) =>
+  Number.isInteger(Number(value)) && Number(value) > 0;
+
+const validClassName = (name) =>
+  typeof name === "string" && name.trim().length > 0;
+
+const getTeacherIds = (teacherIds = []) => {
+  if (!Array.isArray(teacherIds)) {
+    throw new AppError("teacher_ids must be an array.", 400);
+  }
+
+  const ids = teacherIds.map(Number);
+
+  if (ids.some((id) => !isPositiveInteger(id))) {
+    throw new AppError("Invalid teacher ID.", 400);
+  }
+
+  return [...new Set(ids)];
+};
+
+async function rollbackSafely(client) {
+  try {
+    await client.query("ROLLBACK");
+  } catch (error) {
+    console.error("Transaction rollback failed:", error);
+  }
+}
+
+async function withTransaction(callback) {
+  const client = await db.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await callback(client);
+
+    await client.query("COMMIT");
+
+    return result;
+  } catch (error) {
+    await rollbackSafely(client);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 
 const classQuery = `
   SELECT
@@ -12,7 +62,8 @@ const classQuery = `
     c.school_id,
     COALESCE(
       json_agg(DISTINCT jsonb_build_object(
-        'id', t.id, 'name', t.name
+        'id', t.id,
+        'name', t.name
       )) FILTER (WHERE t.id IS NOT NULL),
       '[]'::json
     ) AS teachers,
@@ -23,222 +74,367 @@ const classQuery = `
   LEFT JOIN class_students cs ON cs.class_id = c.id
 `;
 
-const validClassName = (name) =>
-  typeof name === "string" && name.trim().length > 0;
+const getClass = async (client, classId) => {
+  const result = await client.query(
+    `${classQuery}
+     WHERE c.id = $1
+     GROUP BY c.id`,
+    [classId]
+  );
 
-router.get("/", async (req, res) => {
-  try {
-    const schoolFilter = req.query.school_id ? "WHERE c.school_id = $1" : "";
-    const result = await db.query(`
-      ${classQuery}
-      ${schoolFilter}
-      GROUP BY c.id
-      ORDER BY c.name ASC
-    `, req.query.school_id ? [req.query.school_id] : []);
+  return result.rows[0];
+};
 
-    res.json(result.rows);
-  } catch (error) {
-    console.error("Error fetching classes:", error.message);
-    res.status(500).json({ error: "Internal server error" });
+const assignTeachers = async (
+  client,
+  classId,
+  schoolId,
+  teacherIds
+) => {
+  const ids = getTeacherIds(teacherIds);
+
+  await client.query(
+    "DELETE FROM class_teachers WHERE class_id = $1",
+    [classId]
+  );
+
+  for (const teacherId of ids) {
+    const result = await client.query(
+      `INSERT INTO class_teachers (class_id, teacher_id)
+       SELECT $1, id
+       FROM teachers
+       WHERE id = $2
+         AND school_id = $3`,
+      [classId, teacherId, schoolId]
+    );
+
+    if (!result.rowCount) {
+      throw new AppError("Invalid teacher for this school.", 400);
+    }
   }
-});
+};
 
-router.get("/:id", async (req, res) => {
-  try {
+// GET all accessible classes
+router.get(
+  "/",
+  authenticate,
+  authorize("platform_admin", "school_admin", "teacher", "student"),
+  async (req, res) => {
+    let schoolFilter = "";
+    let params = [];
+
+    if (req.user.roles.includes("platform_admin")) {
+      if (req.query.school_id !== undefined) {
+        if (!isPositiveInteger(req.query.school_id)) {
+          throw new AppError("Invalid school_id.", 400);
+        }
+
+        schoolFilter = "WHERE c.school_id = $1";
+        params = [Number(req.query.school_id)];
+      }
+    } else if (req.user.roles.includes("school_admin")) {
+      schoolFilter = "WHERE c.school_id = $1";
+      params = [req.user.school_id];
+    } else if (req.user.roles.includes("teacher")) {
+      schoolFilter = `
+        WHERE EXISTS (
+          SELECT 1
+          FROM class_teachers ct2
+          JOIN teachers t2 ON t2.id = ct2.teacher_id
+          WHERE ct2.class_id = c.id
+            AND t2.user_id = $1
+        )
+      `;
+      params = [req.user.id];
+    } else if (req.user.roles.includes("student")) {
+      schoolFilter = `
+        WHERE EXISTS (
+          SELECT 1
+          FROM class_students cs2
+          JOIN students s2 ON s2.id = cs2.student_id
+          WHERE cs2.class_id = c.id
+            AND s2.user_id = $1
+        )
+      `;
+      params = [req.user.id];
+    }
+
+    const result = await db.query(
+      `${classQuery}
+       ${schoolFilter}
+       GROUP BY c.id
+       ORDER BY c.name ASC`,
+      params
+    );
+
+    return res.json(result.rows);
+  }
+);
+
+// GET one accessible class
+router.get(
+  "/:id",
+  authenticate,
+  authorize("platform_admin", "school_admin", "teacher", "student"),
+  async (req, res) => {
+    const classId = Number(req.params.id);
+
+    if (!isPositiveInteger(classId)) {
+      throw new AppError("Invalid class ID.", 400);
+    }
+
+    let accessFilter = "";
+    const params = [classId];
+
+    if (req.user.roles.includes("platform_admin")) {
+      // Platform admins can access every class.
+    } else if (req.user.roles.includes("school_admin")) {
+      accessFilter = "AND c.school_id = $2";
+      params.push(req.user.school_id);
+    } else if (req.user.roles.includes("teacher")) {
+      accessFilter = `
+        AND EXISTS (
+          SELECT 1
+          FROM class_teachers ct2
+          JOIN teachers t2 ON t2.id = ct2.teacher_id
+          WHERE ct2.class_id = c.id
+            AND t2.user_id = $2
+        )
+      `;
+      params.push(req.user.id);
+    } else if (req.user.roles.includes("student")) {
+      accessFilter = `
+        AND EXISTS (
+          SELECT 1
+          FROM class_students cs2
+          JOIN students s2 ON s2.id = cs2.student_id
+          WHERE cs2.class_id = c.id
+            AND s2.user_id = $2
+        )
+      `;
+      params.push(req.user.id);
+    }
+
     const result = await db.query(
       `${classQuery}
        WHERE c.id = $1
+       ${accessFilter}
        GROUP BY c.id`,
-      [req.params.id]
+      params
     );
 
     if (!result.rows.length) {
-      return res.status(404).json({ error: "Class not found" });
+      throw new AppError("Class not found.", 404);
     }
 
-    res.json(result.rows[0]);
-  } catch (error) {
-    console.error("Error fetching class:", error.message);
-    res.status(500).json({ error: "Internal server error" });
+    return res.json(result.rows[0]);
   }
-});
+);
 
-router.post("/", async (req, res) => {
-  try {
-    const { name, description, school_id, teacher_ids = [] } = req.body;
+// CREATE class
+router.post(
+  "/",
+  authenticate,
+  authorize("platform_admin", "school_admin"),
+  async (req, res) => {
+    const {
+      name,
+      description,
+      school_id,
+      teacher_ids = [],
+    } = req.body;
 
-    if (!validClassName(name) || !school_id) {
-      return res.status(400).json({
-        error: "Class name and school_id are required",
-      });
+    const isPlatformAdmin = req.user.roles.includes("platform_admin");
+
+    const targetSchoolId = isPlatformAdmin
+      ? Number(school_id)
+      : req.user.school_id;
+
+    if (!validClassName(name) || !isPositiveInteger(targetSchoolId)) {
+      throw new AppError(
+        "Class name and a valid school_id are required.",
+        400
+      );
     }
 
     if (
-      !Array.isArray(teacher_ids) ||
-      teacher_ids.some((id) => !Number.isInteger(id) || id <= 0)
+      description !== undefined &&
+      description !== null &&
+      typeof description !== "string"
     ) {
-      return res.status(400).json({ error: "Invalid teacher_ids" });
+      throw new AppError("Invalid class description.", 400);
     }
 
-    const client = await db.connect();
+    const teacherIds = getTeacherIds(teacher_ids);
 
-    try {
-      await client.query("BEGIN");
-
+    const newClass = await withTransaction(async (client) => {
       const created = await client.query(
         `INSERT INTO classes (name, description, school_id)
          VALUES ($1, $2, $3)
          RETURNING id`,
-        [name.trim(), description ?? null, school_id]
+        [name.trim(), description ?? null, targetSchoolId]
       );
 
       const classId = created.rows[0].id;
 
-      for (const teacherId of [...new Set(teacher_ids)]) {
-        await client.query(
-          `INSERT INTO class_teachers (class_id, teacher_id)
-           SELECT $1, id FROM teachers
-           WHERE id = $2 AND school_id = $3`,
-          [classId, teacherId, school_id]
-        );
-
-        const assignment = await client.query(
-          `SELECT 1 FROM class_teachers
-           WHERE class_id = $1 AND teacher_id = $2`,
-          [classId, teacherId]
-        );
-
-        if (!assignment.rows.length) {
-          throw Object.assign(new Error("Invalid teacher for this school"), {
-            status: 400,
-          });
-        }
-      }
-
-      await client.query("COMMIT");
-
-      const result = await db.query(
-        `${classQuery} WHERE c.id = $1 GROUP BY c.id`,
-        [classId]
+      await assignTeachers(
+        client,
+        classId,
+        targetSchoolId,
+        teacherIds
       );
 
-      res.status(201).json(result.rows[0]);
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
-  } catch (error) {
-    console.error("Error creating class:", error.message);
+      return getClass(client, classId);
+    });
 
-    if (error.status === 400 || error.code === "23503") {
-      return res.status(400).json({ error: error.message });
-    }
-
-    res.status(500).json({ error: "Internal server error" });
+    return res.status(201).json(newClass);
   }
-});
+);
 
-router.put("/:id", async (req, res) => {
-  try {
-    const { name, description, school_id, teacher_ids = [] } = req.body;
+// UPDATE class
+router.put(
+  "/:id",
+  authenticate,
+  authorize("platform_admin", "school_admin"),
+  async (req, res) => {
+    const classId = Number(req.params.id);
 
-    if (!validClassName(name) || !school_id) {
-      return res.status(400).json({
-        error: "Class name and school_id are required",
-      });
+    if (!isPositiveInteger(classId)) {
+      throw new AppError("Invalid class ID.", 400);
+    }
+
+    const {
+      name,
+      description,
+      school_id,
+      teacher_ids = [],
+    } = req.body;
+
+    const isPlatformAdmin = req.user.roles.includes("platform_admin");
+
+    const targetSchoolId = isPlatformAdmin
+      ? Number(school_id)
+      : req.user.school_id;
+
+    if (!validClassName(name) || !isPositiveInteger(targetSchoolId)) {
+      throw new AppError(
+        "Class name and a valid school_id are required.",
+        400
+      );
     }
 
     if (
-      !Array.isArray(teacher_ids) ||
-      teacher_ids.some((id) => !Number.isInteger(id) || id <= 0)
+      description !== undefined &&
+      description !== null &&
+      typeof description !== "string"
     ) {
-      return res.status(400).json({ error: "Invalid teacher_ids" });
+      throw new AppError("Invalid class description.", 400);
     }
 
-    const client = await db.connect();
+    const teacherIds = getTeacherIds(teacher_ids);
 
-    try {
-      await client.query("BEGIN");
-
+    const updatedClass = await withTransaction(async (client) => {
       const result = await client.query(
         `UPDATE classes
-         SET name = $1, description = $2, school_id = $3
+         SET name = $1,
+             description = $2,
+             school_id = $3
          WHERE id = $4
+         ${isPlatformAdmin ? "" : "AND school_id = $5"}
          RETURNING id`,
-        [name.trim(), description ?? null, school_id, req.params.id]
+        isPlatformAdmin
+          ? [name.trim(), description ?? null, targetSchoolId, classId]
+          : [
+              name.trim(),
+              description ?? null,
+              targetSchoolId,
+              classId,
+              req.user.school_id,
+            ]
       );
 
       if (!result.rows.length) {
-        await client.query("ROLLBACK");
-        return res.status(404).json({ error: "Class not found" });
+        throw new AppError("Class not found.", 404);
       }
 
-      await client.query("DELETE FROM class_teachers WHERE class_id = $1", [req.params.id]);
-
-      for (const teacherId of [...new Set(teacher_ids)]) {
-        await client.query(
-          `INSERT INTO class_teachers (class_id, teacher_id)
-           SELECT $1, id FROM teachers
-           WHERE id = $2 AND school_id = $3`,
-          [req.params.id, teacherId, school_id]
-        );
-
-        const assignment = await client.query(
-          `SELECT 1 FROM class_teachers
-           WHERE class_id = $1 AND teacher_id = $2`,
-          [req.params.id, teacherId]
-        );
-
-        if (!assignment.rows.length) {
-          throw Object.assign(new Error("Invalid teacher for this school"), {
-            status: 400,
-          });
-        }
-      }
-
-      await client.query("COMMIT");
-
-      const updated = await db.query(
-        `${classQuery} WHERE c.id = $1 GROUP BY c.id`,
-        [req.params.id]
+      // Prevent moving a class while it contains students
+      // belonging to another school.
+      const incompatibleStudents = await client.query(
+        `SELECT 1
+         FROM class_students cs
+         JOIN students s ON s.id = cs.student_id
+         WHERE cs.class_id = $1
+           AND s.school_id <> $2
+         LIMIT 1`,
+        [classId, targetSchoolId]
       );
 
-      res.json(updated.rows[0]);
-    } catch (error) {
-      await client.query("ROLLBACK");
-      throw error;
-    } finally {
-      client.release();
-    }
-  } catch (error) {
-    console.error("Error updating class:", error.message);
+      if (incompatibleStudents.rows.length) {
+        throw new AppError(
+          "Cannot move this class while it has students from another school.",
+          400
+        );
+      }
 
-    if (error.status === 400 || error.code === "23503") {
-      return res.status(400).json({ error: error.message });
-    }
+      await assignTeachers(
+        client,
+        classId,
+        targetSchoolId,
+        teacherIds
+      );
 
-    res.status(500).json({ error: "Internal server error" });
+      return getClass(client, classId);
+    });
+
+    return res.json(updatedClass);
   }
-});
+);
 
-router.delete("/:id", async (req, res) => {
-  try {
-    const result = await db.query(
-      "DELETE FROM classes WHERE id = $1 RETURNING id",
-      [req.params.id]
-    );
+// DELETE class
+router.delete(
+  "/:id",
+  authenticate,
+  authorize("platform_admin", "school_admin"),
+  async (req, res) => {
+    const classId = Number(req.params.id);
+
+    if (!isPositiveInteger(classId)) {
+      throw new AppError("Invalid class ID.", 400);
+    }
+
+    const isPlatformAdmin = req.user.roles.includes("platform_admin");
+
+    let result;
+
+    try {
+      result = await db.query(
+        `DELETE FROM classes
+         WHERE id = $1
+         ${isPlatformAdmin ? "" : "AND school_id = $2"}
+         RETURNING id`,
+        isPlatformAdmin
+          ? [classId]
+          : [classId, req.user.school_id]
+      );
+    } catch (error) {
+      if (error.code === "23503") {
+        throw new AppError(
+          "Class cannot be deleted while students or teachers are assigned.",
+          409
+        );
+      }
+
+      throw error;
+    }
 
     if (!result.rows.length) {
-      return res.status(404).json({ error: "Class not found" });
+      throw new AppError("Class not found.", 404);
     }
 
-    res.json({ message: "Class deleted successfully" });
-  } catch (error) {
-    console.error("Error deleting class:", error.message);
-    res.status(500).json({ error: "Internal server error" });
+    return res.json({
+      message: "Class deleted successfully.",
+    });
   }
-});
+);
 
 module.exports = router;

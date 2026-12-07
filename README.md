@@ -184,6 +184,24 @@ Check backend and database logs:
 docker compose logs -f backend db
 ```
 
+## Initial Platform Admin Setup
+
+After starting the Docker services, create the initial platform administrator from the repository root:
+
+```bash
+chmod +x backend/src/scripts/bootstrap-admin.sh
+./backend/src/scripts/bootstrap-admin.sh
+```
+
+The script prompts for the administrator's name, email, and password. The password must contain at least 12 characters.
+
+**Important:**
+
+- Run this only once per fresh database.
+- The script refuses to run if users already exist.
+- PostgreSQL data persists in the Docker volume.
+- If you delete the database volume using `docker compose down -v`, you must create the initial platform admin again.
+
 ## Makefile commands
 
 | Command | Description |

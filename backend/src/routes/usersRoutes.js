@@ -1,266 +1,519 @@
 
+const authenticate = require("../middleware/authenticate");
+const authorize = require("../middleware/authorize");
+const AppError = require("../utils/AppError");
 const express = require("express");
 const bcrypt = require("bcrypt");
 const db = require("../db");
 
 const router = express.Router();
 
-const validRoles = ["admin", "teacher", "student"];
-const validStatuses = ["active", "invited", "pending"];
+const validStatuses = ["active", "invited", "pending", "suspended"];
+
+const isPositiveInteger = (value) => {
+    const number = Number(value);
+
+    return (
+        /^\d+$/.test(String(value)) &&
+        Number.isSafeInteger(number) &&
+        number > 0
+    );
+};
+
+// Transaction helper
+async function withTransaction(callback) {
+    const client = await db.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const result = await callback(client);
+
+        await client.query("COMMIT");
+
+        return result;
+    } catch (error) {
+        try {
+            await client.query("ROLLBACK");
+        } catch (rollbackError) {
+            console.error("Transaction rollback failed:", rollbackError);
+        }
+
+        throw error;
+    } finally {
+        client.release();
+    }
+}
 
 const userQuery = `
-  SELECT
-    u.id,
-    u.school_id,
-    u.name,
-    u.email,
-    u.status,
-    u.created_at,
-    COALESCE(
-      json_agg(ur.role ORDER BY ur.role)
-        FILTER (WHERE ur.role IS NOT NULL),
-      '[]'::json
-    ) AS roles
-  FROM users u
-  LEFT JOIN user_roles ur ON ur.user_id = u.id
+    SELECT
+        u.id,
+        u.school_id,
+        u.name,
+        u.email,
+        u.status,
+        u.created_at,
+        COALESCE(
+            json_agg(ur.role ORDER BY ur.role)
+                FILTER (WHERE ur.role IS NOT NULL),
+            '[]'::json
+        ) AS roles
+    FROM users u
 `;
 
-router.get("/", async (req, res) => {
-  try {
-    const schoolFilter = req.query.school_id ? "WHERE u.school_id = $1" : "";
-    const result = await db.query(`
-      ${userQuery}
-      ${schoolFilter}
-      GROUP BY u.id
-      ORDER BY u.id
-    `, req.query.school_id ? [req.query.school_id] : []);
+// GET all users
+router.get(
+    "/",
+    authenticate,
+    authorize("platform_admin", "school_admin"),
+    async (req, res) => {
+        let schoolFilter = "";
+        let values = [];
 
-    res.json(result.rows);
-  } catch (error) {
-    console.error("Error fetching users:", error.message);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
+        if (req.user.roles.includes("school_admin")) {
+            schoolFilter = "WHERE u.school_id = $1";
+            values = [req.user.school_id];
+        } else if (req.query.school_id !== undefined) {
+            if (!isPositiveInteger(req.query.school_id)) {
+                throw new AppError("Invalid school_id.", 400);
+            }
 
-router.get("/:id", async (req, res) => {
-  try {
-    const result = await db.query(
-      `${userQuery}
-       WHERE u.id = $1
-       GROUP BY u.id`,
-      [req.params.id]
-    );
+            schoolFilter = "WHERE u.school_id = $1";
+            values = [Number(req.query.school_id)];
+        }
 
-    if (!result.rows.length) {
-      return res.status(404).json({ error: "User not found" });
+        const result = await db.query(
+            `${userQuery}
+             LEFT JOIN user_roles ur ON ur.user_id = u.id
+             ${schoolFilter}
+             GROUP BY u.id
+             ORDER BY u.id`,
+            values
+        );
+
+        return res.json(result.rows);
     }
+);
 
-    res.json(result.rows[0]);
-  } catch (error) {
-    console.error("Error fetching user:", error.message);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
+// GET user by ID
+router.get(
+    "/:id",
+    authenticate,
+    authorize("platform_admin", "school_admin"),
+    async (req, res) => {
+        if (!isPositiveInteger(req.params.id)) {
+            throw new AppError("Invalid user ID.", 400);
+        }
 
-router.post("/", async (req, res) => {
-  const {
-    school_id,
-    name,
-    email,
-    password,
-    roles,
-    status = "active",
-  } = req.body;
+        const userId = Number(req.params.id);
+        const isPlatformAdmin =
+            req.user.roles.includes("platform_admin");
 
-  if (
-    !school_id ||
-    !name?.trim() ||
-    !email?.trim() ||
-    typeof password !== "string" ||
-    password.length < 8
-  ) {
-    return res.status(400).json({
-      error: "school_id, name, email, and a password of at least 8 characters are required",
-    });
-  }
+        const values = isPlatformAdmin
+            ? [userId]
+            : [userId, req.user.school_id];
 
-  if (
-    !Array.isArray(roles) ||
-    roles.length === 0 ||
-    roles.some((role) => !validRoles.includes(role)) ||
-    new Set(roles).size !== roles.length
-  ) {
-    return res.status(400).json({
-      error: "Provide unique roles: admin, teacher, or student",
-    });
-  }
+        const schoolFilter = isPlatformAdmin
+            ? ""
+            : "AND u.school_id = $2";
 
-  if (!validStatuses.includes(status)) {
-    return res.status(400).json({ error: "Invalid user status" });
-  }
+        const result = await db.query(
+            `${userQuery}
+             LEFT JOIN user_roles ur ON ur.user_id = u.id
+             WHERE u.id = $1
+             ${schoolFilter}
+             GROUP BY u.id`,
+            values
+        );
 
-  const client = await db.connect();
+        if (!result.rows.length) {
+            throw new AppError("User not found.", 404);
+        }
 
-  try {
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    await client.query("BEGIN");
-
-    const created = await client.query(
-      `INSERT INTO users
-         (school_id, name, email, password_hash, role, status)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, school_id, name, email, status, created_at`,
-      [
-        school_id,
-        name.trim(),
-        email.trim().toLowerCase(),
-        passwordHash,
-        roles[0],
-        status,
-      ]
-    );
-
-    const user = created.rows[0];
-
-    for (const role of roles) {
-      await client.query(
-        "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)",
-        [user.id, role]
-      );
+        return res.json(result.rows[0]);
     }
+);
 
-    await client.query("COMMIT");
+// POST create user
+router.post(
+    "/",
+    authenticate,
+    authorize("platform_admin", "school_admin"),
+    async (req, res) => {
+        const {
+            school_id,
+            name,
+            email,
+            password,
+            roles,
+            status = "active",
+        } = req.body;
 
-    res.status(201).json({ ...user, roles });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    console.error("Error creating user:", error.message);
+        const isPlatformAdmin =
+            req.user.roles.includes("platform_admin");
 
-    if (error.code === "23505") {
-      return res.status(409).json({ error: "Email already exists" });
+        const allowedRoles = isPlatformAdmin
+            ? ["school_admin"]
+            : ["teacher", "student"];
+
+        if (
+            typeof name !== "string" ||
+            !name.trim() ||
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string" ||
+            password.length < 8
+        ) {
+            throw new AppError(
+                "Name, email, and a password of at least 8 characters are required.",
+                400
+            );
+        }
+
+        if (
+            !Array.isArray(roles) ||
+            roles.length === 0 ||
+            roles.some((role) => !allowedRoles.includes(role)) ||
+            new Set(roles).size !== roles.length
+        ) {
+            throw new AppError(
+                "You cannot assign the requested roles.",
+                403
+            );
+        }
+
+        if (!validStatuses.includes(status)) {
+            throw new AppError("Invalid user status.", 400);
+        }
+
+        const targetSchoolId = isPlatformAdmin
+            ? Number(school_id)
+            : req.user.school_id;
+
+        if (!isPositiveInteger(targetSchoolId)) {
+            throw new AppError(
+                "A valid school_id is required.",
+                400
+            );
+        }
+
+        const passwordHash = await bcrypt.hash(password, 12);
+
+        const user = await withTransaction(async (client) => {
+            const created = await client.query(
+                `INSERT INTO users (
+                    school_id, name, email, password_hash, status
+                )
+                VALUES ($1, $2, $3, $4, $5)
+                RETURNING id, school_id, name, email, status, created_at`,
+                [
+                    targetSchoolId,
+                    name.trim(),
+                    email.trim().toLowerCase(),
+                    passwordHash,
+                    status,
+                ]
+            );
+
+            const newUser = created.rows[0];
+
+            for (const role of roles) {
+                await client.query(
+                    `INSERT INTO user_roles (user_id, role)
+                     VALUES ($1, $2)`,
+                    [newUser.id, role]
+                );
+            }
+
+            return {
+                ...newUser,
+                roles,
+            };
+        });
+
+        return res.status(201).json(user);
     }
+);
 
-    if (error.code === "23503") {
-      return res.status(400).json({ error: "Invalid school_id" });
+// PUT update user details
+// Roles cannot be changed through this endpoint.
+router.put(
+    "/:id",
+    authenticate,
+    authorize("platform_admin", "school_admin"),
+    async (req, res) => {
+        if (!isPositiveInteger(req.params.id)) {
+            throw new AppError("Invalid user ID.", 400);
+        }
+
+        const userId = Number(req.params.id);
+
+        const {
+            name,
+            email,
+            school_id,
+            status,
+            roles,
+            password,
+        } = req.body;
+
+        const isPlatformAdmin =
+            req.user.roles.includes("platform_admin");
+
+        if (
+            typeof name !== "string" ||
+            !name.trim() ||
+            typeof email !== "string" ||
+            !email.trim() ||
+            !validStatuses.includes(status)
+        ) {
+            throw new AppError("Invalid user details.", 400);
+        }
+
+        if (
+            password !== undefined &&
+            (typeof password !== "string" || password.length < 8)
+        ) {
+            throw new AppError(
+                "Password must contain at least 8 characters.",
+                400
+            );
+        }
+
+        if (roles !== undefined) {
+            throw new AppError(
+                "User roles cannot be changed through this endpoint.",
+                400
+            );
+        }
+
+        const targetSchoolId = isPlatformAdmin
+            ? Number(school_id)
+            : req.user.school_id;
+
+        if (!isPositiveInteger(targetSchoolId)) {
+            throw new AppError(
+                "A valid school_id is required.",
+                400
+            );
+        }
+
+        const updatedUser = await withTransaction(async (client) => {
+            const values = isPlatformAdmin
+                ? [userId]
+                : [userId, req.user.school_id];
+
+            const schoolCondition = isPlatformAdmin
+                ? ""
+                : "AND school_id = $2";
+
+            const existing = await client.query(
+                `SELECT id, school_id
+                 FROM users
+                 WHERE id = $1
+                 ${schoolCondition}
+                 FOR UPDATE`,
+                values
+            );
+
+            if (!existing.rows.length) {
+                throw new AppError("User not found.", 404);
+            }
+
+            const existingUser = existing.rows[0];
+
+            const roleResult = await client.query(
+                `SELECT role
+                 FROM user_roles
+                 WHERE user_id = $1`,
+                [userId]
+            );
+
+            const existingRoles = roleResult.rows.map(
+                (row) => row.role
+            );
+
+            const allowedRoles = isPlatformAdmin
+                ? ["school_admin"]
+                : ["teacher", "student"];
+
+            if (
+                existingRoles.length === 0 ||
+                existingRoles.some(
+                    (role) => !allowedRoles.includes(role)
+                )
+            ) {
+                throw new AppError(
+                    "You cannot manage this user's account.",
+                    403
+                );
+            }
+
+            if (
+                isPlatformAdmin &&
+                targetSchoolId !== existingUser.school_id
+            ) {
+                const linkedRecords = await client.query(
+                    `SELECT
+                        EXISTS (
+                            SELECT 1 FROM teachers WHERE user_id = $1
+                        ) AS is_teacher,
+                        EXISTS (
+                            SELECT 1 FROM students WHERE user_id = $1
+                        ) AS is_student`,
+                    [userId]
+                );
+
+                const { is_teacher, is_student } =
+                    linkedRecords.rows[0];
+
+                if (is_teacher || is_student) {
+                    throw new AppError(
+                        "Cannot change the school of a user linked to a teacher or student record.",
+                        409
+                    );
+                }
+            }
+
+            const updateValues = [
+                name.trim(),
+                email.trim().toLowerCase(),
+                targetSchoolId,
+                status,
+                userId,
+            ];
+
+            let passwordSql = "";
+
+            if (password !== undefined) {
+                const passwordHash = await bcrypt.hash(
+                    password,
+                    12
+                );
+
+                updateValues.push(passwordHash);
+                passwordSql =
+                    `, password_hash = $${updateValues.length}`;
+            }
+
+            const updated = await client.query(
+                `UPDATE users
+                 SET name = $1,
+                     email = $2,
+                     school_id = $3,
+                     status = $4
+                     ${passwordSql}
+                 WHERE id = $5
+                 RETURNING id, school_id, name, email, status, created_at`,
+                updateValues
+            );
+
+            return {
+                ...updated.rows[0],
+                roles: existingRoles,
+            };
+        });
+
+        return res.json(updatedUser);
     }
+);
 
-    res.status(500).json({ error: "Internal server error" });
-  } finally {
-    client.release();
-  }
-});
+// PATCH change user status
+// Supports suspension and reactivation without deleting records.
+router.patch(
+    "/:id/status",
+    authenticate,
+    authorize("platform_admin", "school_admin"),
+    async (req, res) => {
+        if (!isPositiveInteger(req.params.id)) {
+            throw new AppError("Invalid user ID.", 400);
+        }
 
-router.put("/:id", async (req, res) => {
-  const { name, email, school_id, status, roles, password } = req.body;
+        const userId = Number(req.params.id);
+        const { status } = req.body;
 
-  if (
-    !name?.trim() ||
-    !email?.trim() ||
-    !school_id ||
-    !validStatuses.includes(status) ||
-    !Array.isArray(roles) ||
-    roles.length === 0 ||
-    roles.some((role) => !validRoles.includes(role)) ||
-    new Set(roles).size !== roles.length
-  ) {
-    return res.status(400).json({ error: "Invalid user details or roles" });
-  }
+        if (!["active", "suspended"].includes(status)) {
+            throw new AppError(
+                "Status must be either active or suspended.",
+                400
+            );
+        }
 
-  if (
-    password !== undefined &&
-    (typeof password !== "string" || password.length < 8)
-  ) {
-    return res.status(400).json({
-      error: "Password must contain at least 8 characters",
-    });
-  }
+        if (userId === req.user.id && status === "suspended") {
+            throw new AppError(
+                "You cannot suspend your own account.",
+                403
+            );
+        }
 
-  const client = await db.connect();
+        const isPlatformAdmin =
+            req.user.roles.includes("platform_admin");
 
-  try {
-    await client.query("BEGIN");
+        const updatedUser = await withTransaction(async (client) => {
+            const values = isPlatformAdmin
+                ? [userId]
+                : [userId, req.user.school_id];
 
-    const values = [
-      name.trim(),
-      email.trim().toLowerCase(),
-      school_id,
-      roles[0],
-      status,
-    ];
+            const schoolCondition = isPlatformAdmin
+                ? ""
+                : "AND school_id = $2";
 
-    let passwordSql = "";
+            const existing = await client.query(
+                `SELECT id
+                 FROM users
+                 WHERE id = $1
+                 ${schoolCondition}
+                 FOR UPDATE`,
+                values
+            );
 
-    if (password !== undefined) {
-      values.push(await bcrypt.hash(password, 12));
-      passwordSql = `, password_hash = $${values.length}`;
+            if (!existing.rows.length) {
+                throw new AppError("User not found.", 404);
+            }
+
+            const roleResult = await client.query(
+                `SELECT role
+                 FROM user_roles
+                 WHERE user_id = $1`,
+                [userId]
+            );
+
+            const existingRoles = roleResult.rows.map(
+                (row) => row.role
+            );
+
+            const allowedRoles = isPlatformAdmin
+                ? ["school_admin"]
+                : ["teacher", "student"];
+
+            if (
+                existingRoles.length === 0 ||
+                existingRoles.some(
+                    (role) => !allowedRoles.includes(role)
+                )
+            ) {
+                throw new AppError(
+                    "You cannot manage this user's account.",
+                    403
+                );
+            }
+
+            const updated = await client.query(
+                `UPDATE users
+                 SET status = $1
+                 WHERE id = $2
+                 RETURNING id, school_id, name, email, status, created_at`,
+                [status, userId]
+            );
+
+            return {
+                ...updated.rows[0],
+                roles: existingRoles,
+            };
+        });
+
+        return res.json(updatedUser);
     }
-
-    values.push(req.params.id);
-
-    const updated = await client.query(
-      `UPDATE users
-       SET name = $1, email = $2, school_id = $3,
-           role = $4, status = $5 ${passwordSql}
-       WHERE id = $${values.length}
-       RETURNING id, school_id, name, email, status, created_at`,
-      values
-    );
-
-    if (!updated.rows.length) {
-      await client.query("ROLLBACK");
-      return res.status(404).json({ error: "User not found" });
-    }
-
-    await client.query(
-      "DELETE FROM user_roles WHERE user_id = $1",
-      [req.params.id]
-    );
-
-    for (const role of roles) {
-      await client.query(
-        "INSERT INTO user_roles (user_id, role) VALUES ($1, $2)",
-        [req.params.id, role]
-      );
-    }
-
-    await client.query("COMMIT");
-
-    res.json({ ...updated.rows[0], roles });
-  } catch (error) {
-    await client.query("ROLLBACK");
-    console.error("Error updating user:", error.message);
-
-    if (error.code === "23505") {
-      return res.status(409).json({ error: "Email already exists" });
-    }
-
-    if (error.code === "23503") {
-      return res.status(400).json({ error: "Invalid school_id" });
-    }
-
-    res.status(500).json({ error: "Internal server error" });
-  } finally {
-    client.release();
-  }
-});
-
-router.delete("/:id", async (req, res) => {
-  try {
-    const result = await db.query(
-      "DELETE FROM users WHERE id = $1 RETURNING id",
-      [req.params.id]
-    );
-
-    if (!result.rows.length) {
-      return res.status(404).json({ error: "User not found" });
-    }
-
-    res.json({ message: "User deleted successfully" });
-  } catch (error) {
-    console.error("Error deleting user:", error.message);
-    res.status(500).json({ error: "Internal server error" });
-  }
-});
+);
 
 module.exports = router;

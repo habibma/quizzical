@@ -24,6 +24,12 @@ async function runMigrations() {
 
         const migrationsDir = path.join(databaseDir, "migrations");
 
+        if (!fs.existsSync(migrationsDir)) {
+            throw new Error(
+                `Migrations directory not found: ${migrationsDir}`
+            );
+        }
+
         const migrations = fs.readdirSync(migrationsDir)
             .filter((file) => file.endsWith(".sql"))
             .sort();
@@ -85,13 +91,15 @@ async function runMigrations() {
 
         console.log("Database setup complete.");
     } finally {
-        if (lockAcquired) {
-            await client.query(
-                "SELECT pg_advisory_unlock(741852, 963)"
-            );
+        try {
+            if (lockAcquired) {
+                await client.query(
+                    "SELECT pg_advisory_unlock(741852, 963)"
+                );
+            }
+        } finally {
+            client.release();
         }
-
-        client.release();
     }
 }
 

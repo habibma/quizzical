@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash TEXT,
     status VARCHAR(20) NOT NULL DEFAULT 'active'
-        CHECK (status IN ('active', 'invited', 'pending')),
+        CHECK (status IN ('active', 'invited', 'pending', 'suspended')),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS teachers (
     name VARCHAR(100) NOT NULL,
     email VARCHAR(255) NOT NULL UNIQUE,
     status VARCHAR(20) NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('active', 'invited', 'pending')),
+        CHECK (status IN ('active', 'invited', 'pending', 'suspended')),
     user_id INTEGER UNIQUE REFERENCES users(id),
     school_id INTEGER NOT NULL REFERENCES schools(id)
 );
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS students (
     name VARCHAR(100) NOT NULL,
     email VARCHAR(255) UNIQUE,
     status VARCHAR(20) NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('active', 'invited', 'pending')),
+        CHECK (status IN ('active', 'invited', 'pending', 'suspended')),
     user_id INTEGER UNIQUE REFERENCES users(id),
     school_id INTEGER NOT NULL REFERENCES schools(id)
 );
